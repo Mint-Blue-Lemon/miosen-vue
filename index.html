@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="/core-mark.svg">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080b10">
+    <meta
+      name="description"
+      content="Miosen Core 管理控制台"
+    />
+    <title>Miosen Core</title>
+    <!-- 首屏在 JS 加载前按本地偏好设置主题，避免刷新时闪白或闪黑。 -->
+    <style>
+      html {
+        background-color: #080b10;
+      }
+
+      html[data-theme='light'] {
+        background-color: #f4f5f7;
+      }
+
+      html.dark {
+        background-color: #080b10;
+      }
+    </style>
+    <script>
+      ;(function () {
+        try {
+          if (typeof Storage === 'undefined' || !window.localStorage) {
+            return
+          }
+
+          var theme = 'dark'
+          try {
+            theme = JSON.parse(localStorage.getItem('preferences') || '{}').theme || 'dark'
+          } catch (error) {
+            theme = 'dark'
+          }
+          if (theme === 'auto') {
+            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          }
+          document.documentElement.dataset.theme = theme
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark')
+          }
+        } catch (error) {
+          console.warn('Failed to apply initial theme:', error)
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
