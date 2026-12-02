@@ -47,6 +47,8 @@ PowerShell 先执行 `$env:VITE_API_PROXY_URL = 'http://127.0.0.1:28091'`，再�
 
 浏览器请求、登录续期和本地文件均走同源路径。后端地址变化时修改 Nginx 的 `proxy_pass` 并重载，不需要重新打包，也不需要在站点目录放置 `config.js`。预览 `dist/` 可用 `npm run preview -- --port 5186 --strictPort`，但正式部署不要用 Vite 开发或预览服务器。详见[部署和浏览器验收](docs/deploy-and-test.md)。
 
+后端可按 [Nacos 与基础配置指南](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/nacos.md) 统一维护环境配置，模板与导入工具位于后端仓库。前端继续调用单体或网关的同源 API；后端启用 Nacos 不需要重新打包前端，也不需要向浏览器提供任何 Nacos 或数据库凭据。
+
 ## 二次开发
 
 | 位置 | 职责 |
