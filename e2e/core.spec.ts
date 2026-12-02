@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type APIResponse, type Page } fro
 
 const adminPassword = process.env.CORE_ADMIN_PASSWORD!
 const expectedTenancy = process.env.CORE_E2E_EXPECT_TENANCY === 'true'
+const expectedRegistration = process.env.CORE_E2E_EXPECT_REGISTRATION !== 'false'
 
 type LoginConfig = { tenantEnabled: boolean; passwordRegistrationEnabled: boolean; tenantSelfServiceEnabled: boolean }
 type Menu = { path?: string; children?: Menu[] }
@@ -19,8 +20,8 @@ async function ok<T>(response: APIResponse): Promise<T> {
 async function loginConfig(request: APIRequestContext) {
   const config = await ok<LoginConfig>(await request.get('/management/user/login'))
   expect(config.tenantEnabled).toBe(expectedTenancy)
-  expect(config.passwordRegistrationEnabled).toBe(true)
-  if (expectedTenancy) expect(config.tenantSelfServiceEnabled).toBe(true)
+  expect(config.passwordRegistrationEnabled).toBe(expectedRegistration)
+  if (expectedTenancy && expectedRegistration) expect(config.tenantSelfServiceEnabled).toBe(true)
   return config
 }
 
@@ -95,7 +96,7 @@ test('mobile login and workbench fit the viewport', async ({ page, request }) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
-test('anonymous captcha returns an uncached JPEG through the gateway', async ({ request }) => {
+test('anonymous captcha returns an uncached JPEG through the proxy', async ({ request }) => {
   const response = await request.get('/common/image/kaptcha')
   expect(response.status()).toBe(200)
   expect(response.headers()['content-type']).toMatch(/^image\/jpeg/)
@@ -103,9 +104,15 @@ test('anonymous captcha returns an uncached JPEG through the gateway', async ({ 
   expect((await response.body()).subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]))
 })
 
-test('anonymous and registered users respect platform and tenant boundaries', async ({ request }) => {
+test('anonymous access and registration respect the configured boundaries', async ({ request }) => {
   const config = await loginConfig(request)
   expect((await request.get('/management/user/page')).status()).toBe(401)
+  if (!config.passwordRegistrationEnabled) {
+    await expectForbidden(await request.post('/management/user/register', {
+      data: { username: 'registration_probe', nickname: 'Registration probe', password: randomUUID(), termsAccepted: true },
+    }))
+    return
+  }
 
   const member = await register(request, config.tenantEnabled)
   const { headers } = member

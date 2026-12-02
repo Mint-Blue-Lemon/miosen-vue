@@ -27,3 +27,22 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run test:unit
       - run: npm run build
+  container:
+    name: Frontend container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t miosen-vue-smoke -f deploy/docker/Dockerfile .
+      - name: Check the Nginx image and SPA routes
+        run: |
+          docker run --rm miosen-vue-smoke nginx -t
+          proxy=$(docker run --detach --publish 127.0.0.1:5186:8080 miosen-vue-smoke)
+          trap 'docker rm -f "$proxy" >/dev/null' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:5186/login > /tmp/core-index.html
+          grep -q '<div id="app">' /tmp/core-index.html
+          asset=$(grep -oE '/assets/[^" ]+\.js' /tmp/core-index.html | head -n 1)
+          curl -fsS "http://127.0.0.1:5186$asset" > /dev/null
+          [[ $(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:5186/assets/not-built.js) == 404 ]]

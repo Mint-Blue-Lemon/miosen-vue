@@ -22,6 +22,8 @@ Miosen 的独立管理前端，由**广州森见未来数字科技有限公司**
 
 ## 快速启动
 
+只想体验完整后台时，使用后端的 [Docker 单体快速开始](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/docker-quickstart.md)。将两仓克隆到同一父目录，在后端执行 Compose 命令即可从源码构建前端、后端并初始化空库；不用在宿主机安装 Node.js。以下步骤用于修改前端源码和热更新。
+
 1. 准备 **Node.js 22.18+（22.x）或 24.11+**，用 `node -v` 和 `npm -v` 检查。前端仓库使用 `npm` 和提交的锁文件。
 2. 按[后端本地启动说明](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/local-start.md)在独立 MySQL 空库和 Redis 上启动单体 JAR。已有微服务部署可使用 Gateway，前端走同一套 API。正式部署前先确认[配套版本](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/release-checklist.md)；试跑未合并内容时，两仓都检出配套 PR 的提交。
 3. 在当前仓库根目录启动 Vite：

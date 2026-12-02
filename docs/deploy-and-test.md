@@ -2,6 +2,8 @@
 
 ## 部署
 
+后端 [Docker 单体快速开始](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/docker-quickstart.md)用本仓库的 `deploy/docker/Dockerfile` 从锁文件构建前端，使用 `deploy/nginx/standalone.conf` 在 Compose 网络内反代 `backend:18091`。本机体验只开放回环地址；以下独立 Nginx 部署步骤适用于现有后端或正式站点。
+
 1. 在仓库根目录运行 `npm ci` 与 `npm run build`，将生成的 `dist/` 部署到站点目录。
 2. 使用 [Nginx 同源反代样例](../deploy/nginx/core.conf)。配置实际的 `root`、`server_name`、HTTPS 监听和证书，再用 `nginx -t` 检查。`/management`、`/common`、`/messaging` 原样转给单体或 Gateway，默认上游同为 `127.0.0.1:18091`。应用不要部署在需要重写 API 前缀的子路径下。
 3. 上游变更时修改 `proxy_pass` 并重载 Nginx，不改前端包。`VITE_API_PROXY_URL` 仅控制 Vite 的本地代理，不进入 `dist/`；页面不读取 `config.js`。所有构建产物和浏览器可请求的配置都不能含有凭据。
@@ -24,6 +26,6 @@ export CORE_ADMIN_PASSWORD
 CORE_E2E_URL=http://127.0.0.1:5186 CORE_E2E_EXPECT_TENANCY=false npm run test:e2e
 ```
 
-PowerShell 用 `$env:CORE_E2E_URL = 'http://127.0.0.1:5186'`、`$env:CORE_E2E_EXPECT_TENANCY = 'false'` 和 `$env:CORE_ADMIN_PASSWORD = Read-Host 'Disposable database admin password' -MaskInput` 设置配置，再运行 `npm run test:e2e`。测试未配置、租户模式不一致或测试用注册未开启时均失败，不会报告为跳过通过。
+PowerShell 用 `$env:CORE_E2E_URL = 'http://127.0.0.1:5186'`、`$env:CORE_E2E_EXPECT_TENANCY = 'false'` 和 `$env:CORE_ADMIN_PASSWORD = Read-Host 'Disposable database admin password' -MaskInput` 设置配置，再运行 `npm run test:e2e`。默认期望测试用注册已开启；验证默认安装时设置 `CORE_E2E_EXPECT_REGISTRATION=false`，测试会确认注册确实被拒绝。未配置或实际模式与预期不一致都会失败。
 
-发布时在后端运行 `Verify paired release`，为同一对提交检查单体和微服务分别打开、关闭租户隔离的四种组合。
+发布时在后端运行 `Verify paired release`，为固定的前后端提交检查原生单体／微服务和容器单体，分别验收租户关闭和开启。容器验收另确认重建后仍能登录和下载原文件。
