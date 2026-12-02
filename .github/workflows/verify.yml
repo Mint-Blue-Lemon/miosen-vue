@@ -61,20 +61,20 @@ jobs:
           trap 'docker rm -f "$proxy" >/dev/null' EXIT
           tls=(--cacert "$cert_dir/fullchain.pem" --resolve core.example.com:5443:127.0.0.1)
           base=https://core.example.com:5443
-          if ! curl --retry 15 --retry-all-errors --retry-delay 1 --max-time 5 -fsS "${tls[@]}" "$base/login?probe=private-query-marker" > /tmp/core-https-index.html; then
+          if ! curl --retry 15 --retry-all-errors --retry-delay 1 --max-time 5 -fsS "${tls[@]}" "$base/login" > /tmp/core-https-index.html; then
             docker logs "$proxy" >&2
             exit 1
           fi
           grep -q '<div id="app">' /tmp/core-https-index.html
-          docker exec "$proxy" grep -q 'GET /login HTTP/' /var/log/nginx/miosen-core-access.log
-          if docker exec "$proxy" grep -q private-query-marker /var/log/nginx/miosen-core-access.log; then
-            echo 'The HTTPS example access log included a query string.' >&2
-            exit 1
-          fi
           [[ $(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --resolve core.example.com:5086:127.0.0.1 \
             http://core.example.com:5086/login) == '308 https://core.example.com/login' ]]
           [[ $(curl -sS -o /dev/null -w '%{http_code}' "${tls[@]}" "$base/assets/not-built.js") == 404 ]]
           # Without a backend, API paths must report a proxy error rather than the SPA document.
           for path in /management/user/login /common /messaging; do
-            [[ $(curl -sS -o /dev/null -w '%{http_code}' "${tls[@]}" "$base$path") == 502 ]]
+            [[ $(curl -sS -o /dev/null -w '%{http_code}' "${tls[@]}" "$base$path?probe=private-query-marker") == 502 ]]
           done
+          docker exec "$proxy" grep -q 'GET /management/user/login HTTP/' /var/log/nginx/miosen-core-access.log
+          if docker exec "$proxy" grep -q private-query-marker /var/log/nginx/miosen-core-access.log; then
+            echo 'The HTTPS example access log included a query string.' >&2
+            exit 1
+          fi
