@@ -5,20 +5,28 @@ Miosen 的独立管理前端，由**广州森见未来数字科技有限公司**
 | 仓库 | 内容 |
 | --- | --- |
 | **`miosen-vue`**（本仓库） | 管理界面、动态路由和浏览器端测试 |
-| [`miosen`](https://github.com/Mint-Blue-Lemon/miosen) | 配套后端、网关和空库初始化 |
+| [`miosen`](https://github.com/Mint-Blue-Lemon/miosen) | 配套后端、单体启动、微服务网关和空库初始化 |
 
-提供工作台、组织与角色、用户、动态菜单、字典与参数、文件、站内通知、系统监控和个人资料。不包含原产品的业务页面或门面。
+| 功能 | 范围 |
+| --- | --- |
+| 组织和权限 | 用户、部门、角色、菜单及接口授权；租户开关由后端提供 |
+| 系统维护 | 字典、参数、文件、站内通知、操作日志和运行监控 |
+| 使用体验 | 登录、工作台、个人资料、主题偏好和响应式导航 |
+
+这里只发布通用的管理界面，不包含原产品的业务页面、门面、账号或部署配置。
 
 ## 本地运行
 
-准备 **Node.js 22.18+（22.x）或 24.11+**。先按后端的[本地启动说明](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/local-start.md)在独立空库启动服务，再在本仓库根目录运行：
+准备 **Node.js 22.18+（22.x）或 24.11+**。先按[后端本地启动说明](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/local-start.md)在独立空库启动 `standalone` JAR。已有微服务部署也可通过 Gateway 接入。两种模式使用相同的 API 路径，前端无需切换构建产物。
+
+在本仓库根目录运行：
 
 ```sh
 npm ci
 npm run dev
 ```
 
-打开 `http://127.0.0.1:5186/login`。开发代理默认转发至本地网关 `http://127.0.0.1:18091`，可用 `VITE_API_PROXY_URL` 覆盖。管理员密码由部署者首次启动后端时设置，不在前端配置。
+打开 `http://127.0.0.1:5186/login`，用 `admin` 和安装时设置的密码登录。启用租户时填写平台企业编码 `PLATFORM`；关闭时不显示该字段。开发代理默认转发至 `http://127.0.0.1:18091`，用 `VITE_API_PROXY_URL` 可改为其他开发入口。管理员密码不写入前端配置。
 
 ## 构建与验证
 
@@ -27,7 +35,9 @@ npm run test:unit
 npm run build
 ```
 
-`npm run build` 包含类型检查，部署产物位于 `dist/`。反向代理与端到端测试见[部署和浏览器验收](docs/deploy-and-test.md)。菜单来自后端授权，页面解析入口是 `src/router/viewResolver.ts`；前端隐藏菜单或按钮不能替代后端鉴权。
+`npm run build` 包含类型检查，部署产物位于 `dist/`。生产环境使用 Nginx 同源反代，默认走空 `API_BASE_URL`。运行时公开配置位于 `public/config.js`，不写任何令牌或密钥。反向代理与端到端测试见[部署和浏览器验收](docs/deploy-and-test.md)。
+
+页面在 `src/views/`，`src/router/viewResolver.ts` 按后端菜单配置匹配页面。前端隐藏菜单或按钮不能替代后端鉴权。分支、PR 及主分支检查见[贡献指南](CONTRIBUTING.md)。
 
 ## 招募开源共建伙伴
 
