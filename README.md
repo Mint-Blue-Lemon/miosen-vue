@@ -7,37 +7,78 @@ Miosen 的独立管理前端，由**广州森见未来数字科技有限公司**
 | **`miosen-vue`**（本仓库） | 管理界面、动态路由和浏览器端测试 |
 | [`miosen`](https://github.com/Mint-Blue-Lemon/miosen) | 配套后端、单体启动、微服务网关和空库初始化 |
 
+[功能范围](#功能范围) · [快速启动](#快速启动) · [部署](#部署) · [二次开发](#二次开发) · [常见问题](#常见问题) · [验证与发布](#验证与发布) · [参与共建](#招募开源共建伙伴)
+
+## 功能范围
+
 | 功能 | 范围 |
 | --- | --- |
-| 组织和权限 | 用户、部门、角色、菜单及接口授权；租户开关由后端提供 |
-| 系统维护 | 字典、参数、文件、站内通知、操作日志和运行监控 |
-| 使用体验 | 登录、工作台、个人资料、主题偏好和响应式导航 |
+| 组织和权限 | 用户、部门、角色、动态菜单、按钮及接口授权；租户开关由后端提供 |
+| 系统维护 | 字典、参数、文件存储策略、操作日志及服务监控 |
+| 通知 | 个人通知、未读数与标记已读；平台管理员可维护渠道、模板和投递记录 |
+| 使用体验 | 登录、工作台、个人资料、主题偏好和桌面／移动导航 |
 
-这里只发布通用的管理界面，不包含原产品的业务页面、门面、账号或部署配置。
+本仓库只发布通用管理界面，不包含原产品的业务页面、门面或部署数据。前端可以独立构建和部署，但登录与管理功能依赖配套后端。短信、邮件、OSS 和第三方登录需要部署者另行配置。
 
-## 本地运行
+## 快速启动
 
-准备 **Node.js 22.18+（22.x）或 24.11+**。先按[后端本地启动说明](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/local-start.md)在独立空库启动 `standalone` JAR。已有微服务部署也可通过 Gateway 接入。两种模式使用相同的 API 路径，前端无需切换构建产物。
+1. 准备 **Node.js 22.18+（22.x）或 24.11+**，用 `node -v` 和 `npm -v` 检查。前端仓库使用 `npm` 和提交的锁文件。
+2. 按[后端本地启动说明](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/local-start.md)在独立 MySQL 空库和 Redis 上启动单体 JAR。已有微服务部署可使用 Gateway，前端走同一套 API。正式部署前先确认[配套版本](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/release-checklist.md)；试跑未合并内容时，两仓都检出配套 PR 的提交。
+3. 在当前仓库根目录启动 Vite：
 
-在本仓库根目录运行：
-
-```sh
+```bash
 npm ci
 npm run dev
 ```
 
-打开 `http://127.0.0.1:5186/login`，用 `admin` 和安装时设置的密码登录。启用租户时填写平台企业编码 `PLATFORM`；关闭时不显示该字段。开发代理默认转发至 `http://127.0.0.1:18091`，用 `VITE_API_PROXY_URL` 可改为其他开发入口。管理员密码不写入前端配置。
+打开 <http://127.0.0.1:5186/login>，用 `admin` 和后端首次安装时设置的密码登录。启用租户时填写平台企业编码 `PLATFORM`；关闭时不显示该字段。工作台加载后，可以在「用户管理」核对 `admin`，在「我的通知」查看本人通知；空库未产生通知是正常状态。
 
-## 构建与验证
+开发代理默认转发到 `http://127.0.0.1:18091`。如果后端不在默认地址，可以在启动 Vite 的终端设置 `VITE_API_PROXY_URL`，例如：
 
-```sh
-npm run test:unit
-npm run build
+```bash
+VITE_API_PROXY_URL=http://127.0.0.1:28091 npm run dev
 ```
 
-`npm run build` 包含类型检查，部署产物位于 `dist/`。生产环境使用 Nginx 同源反代，默认走空 `API_BASE_URL`。运行时公开配置位于 `public/config.js`，不写任何令牌或密钥。反向代理与端到端测试见[部署和浏览器验收](docs/deploy-and-test.md)。
+PowerShell 先执行 `$env:VITE_API_PROXY_URL = 'http://127.0.0.1:28091'`，再运行 `npm run dev`。默认端口 `5186` 被占用时 Vite 会明确报错，可用 `npm run dev -- --port 5187` 另选端口；第三方登录需同步配置后端的回跳地址。
 
-页面在 `src/views/`，`src/router/viewResolver.ts` 按后端菜单配置匹配页面。前端隐藏菜单或按钮不能替代后端鉴权。分支、PR 及主分支检查见[贡献指南](CONTRIBUTING.md)。
+## 部署
+
+在仓库根目录执行 `npm ci` 和 `npm run build`。`npm run build` 包含类型检查，产物位于 `dist/`。生产环境使用 [Nginx 示例](deploy/nginx/core.conf)托管这个目录，将 `/common`、`/management`、`/messaging` 原样代理到单体或 Gateway；页面路由可以回退到 `index.html`，接口不能。
+
+浏览器请求、登录续期和本地文件均走同源路径。后端地址变化时修改 Nginx 的 `proxy_pass` 并重载，不需要重新打包，也不需要在站点目录放置 `config.js`。预览 `dist/` 可用 `npm run preview -- --port 5186 --strictPort`，但正式部署不要用 Vite 开发或预览服务器。详见[部署和浏览器验收](docs/deploy-and-test.md)。
+
+## 二次开发
+
+| 位置 | 职责 |
+| --- | --- |
+| [`src/views/`](src/views/) | 系统页面和表单 |
+| [`src/router/viewResolver.ts`](src/router/viewResolver.ts) | 把后端菜单的 `page_path` 解析成延迟加载的页面 |
+| [`src/api/`](src/api/) | 管理、认证、文件和通知接口 |
+| [`src/utils/request.ts`](src/utils/request.ts) | 请求处理、令牌续期及接口错误处理 |
+| [`e2e/core.spec.ts`](e2e/core.spec.ts) | 对独立后端执行浏览器及 API 验收 |
+
+新增管理页面时，在 `src/views/` 落组件，再通过后台菜单登记页面路径。例如 `src/views/system/dict/index.vue` 的 `page_path` 为 `system/dict/index`。页面路由、菜单可见性和后端接口权限需要分别检查；隐藏页面或按钮不能代替后端鉴权。添加接口时见[后端扩展指南](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/extending-core.md)。
+
+## 常见问题
+
+| 现象 | 排查 |
+| --- | --- |
+| 页面能打开，登录配置请求返回 502 或 HTML | 先直接检查后端 `GET /management/user/login`。开发环境核对代理目标，部署环境核对三个 API 前缀是否被错误地回退到 SPA |
+| 刷新 `/user` 等管理页面后 404 | Nginx 静态页面需要按样例配置 SPA 回退；不要给 API 和 `/assets/` 使用同样的回退 |
+| 登录页显示企业编码，或管理员提示企业不正确 | 租户模式由后端登录配置决定，不在前端写死。租户模式下平台企业编码为 `PLATFORM` |
+| 已建菜单但打不开页面，或可见菜单请求仍 403 | 核对 `page_path` 与组件文件，检查角色和 API 的实际绑定。菜单可见不代表拥有接口权限 |
+| E2E 启动时提示缺少配置 | 必须显式指定本机测试站点、测试管理员密码和预期租户模式。见[验收指南](docs/deploy-and-test.md#端到端检查) |
+
+## 验证与发布
+
+```bash
+npm ci
+npm run test:unit
+npm run build
+npm audit --audit-level=high --registry=https://registry.npmjs.org/
+```
+
+单元测试与构建不要求连接数据库。端到端验收在独立后端上运行，覆盖登录、动态路由及刷新、移动端、验证码、注册与权限边界、本地文件。每次发布记录两仓完整提交 SHA，并按[后端发布检查](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/release-checklist.md)验证配套组合。分支和 PR 约定见[贡献指南](CONTRIBUTING.md)。
 
 ## 招募开源共建伙伴
 

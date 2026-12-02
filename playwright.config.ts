@@ -1,8 +1,15 @@
 import { defineConfig } from '@playwright/test'
 
-const target = new URL(process.env.CORE_E2E_URL ?? 'http://127.0.0.1:5186')
-if (!['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)) {
-  throw new Error('Core smoke tests require a loopback URL and a disposable test database')
+const { CORE_E2E_URL, CORE_ADMIN_PASSWORD, CORE_E2E_EXPECT_TENANCY } = process.env
+if (!CORE_E2E_URL || !CORE_ADMIN_PASSWORD?.trim() || !['true', 'false'].includes(CORE_E2E_EXPECT_TENANCY ?? '')) {
+  throw new Error('Set CORE_E2E_URL, CORE_ADMIN_PASSWORD and CORE_E2E_EXPECT_TENANCY (true or false) for a disposable installation')
+}
+
+const target = new URL(CORE_E2E_URL)
+if (!['http:', 'https:'].includes(target.protocol)
+  || !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
+  || target.pathname !== '/' || target.search || target.hash || target.username || target.password) {
+  throw new Error('CORE_E2E_URL must be a loopback HTTP(S) origin, without a path or credentials')
 }
 
 export default defineConfig({

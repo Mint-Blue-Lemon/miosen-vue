@@ -89,7 +89,6 @@ export function OssPolicy() {
 export function refreshToken(refreshToken: string) {
   // 独立请求，不走 request 拦截器（避免过期 JWT 被加到 header 导致 Gateway 401）
   return axios({
-    baseURL: import.meta.env.VITE_APP_BASE_API || '/',
     url: '/common/auth/refresh',
     method: 'post',
     data: { refreshToken },
