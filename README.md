@@ -22,11 +22,18 @@ Miosen 的独立管理前端，由**广州森见未来数字科技有限公司**
 
 ## 快速启动
 
-只想体验完整后台时，使用后端的 [Docker 单体快速开始](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/docker-quickstart.md)。将两仓克隆到同一父目录，在后端执行 Compose 命令即可从源码构建前端、后端并初始化空库；不用在宿主机安装 Node.js。以下步骤用于修改前端源码和热更新。
+只想体验完整后台时，使用后端的 [Docker 单体快速开始](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/docker-quickstart.md)。将两仓克隆到同一父目录，在后端执行 Compose 命令即可从源码构建前端、后端并初始化空库；不用在宿主机安装 Node.js、MySQL 或 Redis，也不需要 Nacos。以下步骤用于修改前端源码和热更新。
 
 1. 准备 **Node.js 22.18+（22.x）或 24.11+**，用 `node -v` 和 `npm -v` 检查。前端仓库使用 `npm` 和提交的锁文件。
-2. 按[后端本地启动说明](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/local-start.md)在独立 MySQL 空库和 Redis 上启动单体 JAR。已有微服务部署可使用 Gateway，前端走同一套 API。正式部署前先确认[配套版本](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/release-checklist.md)；试跑未合并内容时，两仓都检出配套 PR 的提交。
-3. 在当前仓库根目录启动 Vite：
+2. 从同一父目录克隆下面的仓库。安装已发布版本时，两仓检出相同发行标签，并核对 [Release 中记录的提交](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/release-checklist.md#版本记录)。
+
+```sh
+git clone https://github.com/Mint-Blue-Lemon/miosen.git
+git clone https://github.com/Mint-Blue-Lemon/miosen-vue.git
+```
+
+3. 按[后端本地启动说明](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/local-start.md)在独立 MySQL 空库和 Redis 上启动单体 JAR。已有微服务部署可使用 Gateway，前端走同一套 API；一个环境只用一个后端入口。
+4. 在 `miosen-vue` 仓库根目录启动 Vite：
 
 ```bash
 npm ci
@@ -45,7 +52,7 @@ PowerShell 先执行 `$env:VITE_API_PROXY_URL = 'http://127.0.0.1:28091'`，再�
 
 ## 部署
 
-在仓库根目录执行 `npm ci` 和 `npm run build`。`npm run build` 包含类型检查，产物位于 `dist/`。生产环境使用 [Nginx 示例](deploy/nginx/core.conf)托管这个目录，将 `/common`、`/management`、`/messaging` 原样代理到单体或 Gateway；页面路由可以回退到 `index.html`，接口不能。
+在仓库根目录执行 `npm ci` 和 `npm run build`。`npm run build` 包含类型检查，产物位于 `dist/`。生产环境使用 [Nginx HTTPS 示例](deploy/nginx/https.conf.example)托管这个目录，将 `/common`、`/management`、`/messaging` 原样代理到单体或 Gateway；页面路由可以回退到 `index.html`，接口不能。`deploy/nginx/core.conf` 只用于本机 HTTP 预检。
 
 浏览器请求、登录续期和本地文件均走同源路径。后端地址变化时修改 Nginx 的 `proxy_pass` 并重载，不需要重新打包，也不需要在站点目录放置 `config.js`。预览 `dist/` 可用 `npm run preview -- --port 5186 --strictPort`，但正式部署不要用 Vite 开发或预览服务器。详见[部署和浏览器验收](docs/deploy-and-test.md)。
 

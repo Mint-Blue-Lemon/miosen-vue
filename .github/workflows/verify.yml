@@ -24,7 +24,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=high --registry=https://registry.npmjs.org
       - run: npm run test:unit
       - run: npm run build
   container:
@@ -49,3 +49,32 @@ jobs:
           asset=$(grep -oE '/assets/[^" ]+\.js' /tmp/core-index.html | head -n 1)
           curl -fsS "http://127.0.0.1:5186$asset" > /dev/null
           [[ $(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:5186/assets/not-built.js) == 404 ]]
+      - name: Check the production HTTPS example
+        run: |
+          cert_dir=$(mktemp -d)
+          openssl req -x509 -newkey rsa:2048 -noenc -days 1 -subj /CN=core.example.com \
+            -addext subjectAltName=DNS:core.example.com \
+            -keyout "$cert_dir/privkey.pem" -out "$cert_dir/fullchain.pem"
+          proxy=$(docker run --detach --publish 127.0.0.1:5086:80 --publish 127.0.0.1:5443:443 \
+            --volume "$GITHUB_WORKSPACE/deploy/nginx/https.conf.example:/etc/nginx/conf.d/default.conf:ro" \
+            --volume "$cert_dir:/etc/letsencrypt/live/core.example.com:ro" miosen-vue-smoke)
+          trap 'docker rm -f "$proxy" >/dev/null' EXIT
+          tls=(--cacert "$cert_dir/fullchain.pem" --resolve core.example.com:5443:127.0.0.1)
+          base=https://core.example.com:5443
+          if ! curl --retry 15 --retry-all-errors --retry-delay 1 --max-time 5 -fsS "${tls[@]}" "$base/login?probe=private-query-marker" > /tmp/core-https-index.html; then
+            docker logs "$proxy" >&2
+            exit 1
+          fi
+          grep -q '<div id="app">' /tmp/core-https-index.html
+          docker exec "$proxy" grep -q 'GET /login HTTP/' /var/log/nginx/miosen-core-access.log
+          if docker exec "$proxy" grep -q private-query-marker /var/log/nginx/miosen-core-access.log; then
+            echo 'The HTTPS example access log included a query string.' >&2
+            exit 1
+          fi
+          [[ $(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --resolve core.example.com:5086:127.0.0.1 \
+            http://core.example.com:5086/login) == '308 https://core.example.com/login' ]]
+          [[ $(curl -sS -o /dev/null -w '%{http_code}' "${tls[@]}" "$base/assets/not-built.js") == 404 ]]
+          # Without a backend, API paths must report a proxy error rather than the SPA document.
+          for path in /management/user/login /common /messaging; do
+            [[ $(curl -sS -o /dev/null -w '%{http_code}' "${tls[@]}" "$base$path") == 502 ]]
+          done

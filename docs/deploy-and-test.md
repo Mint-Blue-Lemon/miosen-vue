@@ -5,11 +5,24 @@
 后端 [Docker 单体快速开始](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/docker-quickstart.md)用本仓库的 `deploy/docker/Dockerfile` 从锁文件构建前端，使用 `deploy/nginx/standalone.conf` 在 Compose 网络内反代 `backend:18091`。本机体验只开放回环地址；以下独立 Nginx 部署步骤适用于现有后端或正式站点。
 
 1. 在仓库根目录运行 `npm ci` 与 `npm run build`，将生成的 `dist/` 部署到站点目录。
-2. 使用 [Nginx 同源反代样例](../deploy/nginx/core.conf)。配置实际的 `root`、`server_name`、HTTPS 监听和证书，再用 `nginx -t` 检查。`/management`、`/common`、`/messaging` 原样转给单体或 Gateway，默认上游同为 `127.0.0.1:18091`。应用不要部署在需要重写 API 前缀的子路径下。
+2. 正式部署使用 [Nginx HTTPS 示例](../deploy/nginx/https.conf.example)：复制为 Nginx `http` 下实际载入的站点配置（如 `conf.d/miosen.conf`），替换两处 `server_name`、HTTP 跳转的域名、根目录和证书路径。一个域名只启用一份站点配置。`/management`、`/common`、`/messaging` 原样转给单体或 Gateway，默认上游同为 `127.0.0.1:18091`。站点部署到独立域名的根路径，不挂在 `/admin/` 等子路径下。没有证书的本机预检用 [回环 HTTP 示例](../deploy/nginx/core.conf)，不向公网发布。
 3. 上游变更时修改 `proxy_pass` 并重载 Nginx，不改前端包。`VITE_API_PROXY_URL` 仅控制 Vite 的本地代理，不进入 `dist/`；页面不读取 `config.js`。所有构建产物和浏览器可请求的配置都不能含有凭据。
-4. 部署后检查 `/login` 和登录后的管理页面刷新。`GET /management/user/login` 应返回 JSON 登录配置，匿名请求 `/management/user/page` 应返回 `401`；`/assets/not-built.js` 应返回 `404`。不要给 API 或缺失的构建资产返回 SPA 页面。
+4. 将后端 `CORE_ALLOWED_ORIGINS` 和 `CORE_FRONTEND_URL` 配为实际 HTTPS 站点，运行 `nginx -t`，通过后重载。确认 HTTP 跳转及 HTTPS 证书，再检查 `/login` 和登录后的管理页面刷新。`GET /management/user/login` 应返回 JSON 登录配置，匿名请求 `/management/user/page` 应返回 `401`；`/assets/not-built.js` 应返回 `404`。不要给 API 或缺失的构建资产返回 SPA 页面。
 
 后端切换到 [Nacos 配置模式](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/nacos.md) 时，前端仍使用相同的 API 路径。仅在后端入口地址变化时调整反代，不转发 Nacos 控制台或客户端端口给浏览器。后台 Nacos 监控的配置列表只展示 Data ID 等元数据，不读取 YAML 正文。
+
+## 配置索引
+
+| 变量 | 默认值及用途 |
+| --- | --- |
+| `VITE_API_PROXY_URL` | `http://127.0.0.1:18091`，仅 Vite 代理使用。设置为可访问的单体／网关 HTTP(S) 地址。 |
+| `VITE_DISABLE_API_PROXY` | 默认不禁用；设为 `true` 关闭 Vite 代理，仅用于已有外部同源代理时。 |
+| `CORE_E2E_URL` | 必填。Playwright 测试站点，只接受回环 HTTP(S) 来源。 |
+| `CORE_ADMIN_PASSWORD` | 必填。独立测试库管理员当前密码，不是前端配置，不使用 `VITE_` 前缀。 |
+| `CORE_E2E_EXPECT_TENANCY` | 必填，`true` 或 `false`，与后端租户模式一致。 |
+| `CORE_E2E_EXPECT_REGISTRATION` | 可选，`true` 或 `false`，默认 `true`，与后端公开注册开关一致。 |
+
+这些代理和测试配置不会改变生产包中的 API 路径。开发时可按需要设置代理，不需要创建 `.env`。正式部署由 Nginx 选择上游，前端不会读取数据库或 Nacos 连接参数。
 
 ## 端到端检查
 
