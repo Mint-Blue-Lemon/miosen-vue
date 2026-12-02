@@ -89,7 +89,7 @@ npm run build
 npm audit --audit-level=high --registry=https://registry.npmjs.org/
 ```
 
-单元测试与构建不要求连接数据库。端到端验收在独立后端上运行，覆盖登录、动态路由及刷新、移动端、验证码、注册与权限边界、本地文件。每次发布记录两仓完整提交 SHA，并按[后端发布检查](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/release-checklist.md)验证配套组合。分支和 PR 约定见[贡献指南](CONTRIBUTING.md)。
+单元测试与构建不要求连接数据库。端到端验收在独立后端上运行，覆盖登录、动态路由及刷新、移动端、验证码、注册与权限边界、本地文件。日常贡献从短期分支提 PR，不直推 `main`。安装时选用两仓同号标签，不拼接两个最新 `main`。详见[前端如何发版](CONTRIBUTING.md#前端如何发版)与[后端发布检查](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/release-checklist.md)。
 
 ## 招募开源共建伙伴
 

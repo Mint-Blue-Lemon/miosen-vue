@@ -14,6 +14,23 @@
 
 外部贡献者先 Fork，在自己的分支提交后向本仓库的 `main` 开 PR。普通 PR 的构建和容器检查不需要仓库密钥或生产环境。涉及页面行为的改动请附可复现步骤，涉及样式时可附不含真实用户数据的截图。
 
-仓库支持分支保护后，在 **Settings → Rules → Rulesets** 对默认分支启用 Active 分支规则：要求 PR、`Frontend build` 和 `Frontend container` 通过，要求解决评审对话，阻止强推和删除；维护者人数允许时再设至少一名独立审批者。不要将按需运行的跨仓联合验收配置为必需检查。确认检查来自 GitHub Actions，再启用限制。
+在支持分支保护的仓库，到 **Settings → Rules → Rulesets → New ruleset → Import a ruleset** 导入[本仓 `main` 规则](.github/rulesets/main.json)，确认 **Active**、目标 `refs/heads/main`、无绕过名单后保存。不要导入后端的同名文件。`Frontend build` 和 `Frontend container` 须来自 GitHub Actions，分支须跟上 `main` 并解决全部评审对话；不允许直接推送、强推或删除。单维护者阶段批准数为 0，不免除提 PR；有独立维护者后再改为 1。跨仓联合验收不是每份 PR 的必需检查。
 
-在当前私有仓库套餐下，GitHub 不提供服务器端分支保护。上面的推送要求目前由维护者执行；Squash 设置不限制 Git 直推。保持仓库私有，直到维护者完成发布检查并自行决定是否公开。公开或升级到支持的套餐后再启用保护。
+2026-12-03 核对时仓库私有，GitHub 因套餐限制拒绝配置服务器端保护；Squash 和规则文件本身都不拦直推。所有者自行公开或升级后导入、保存并复核规则：在本仓运行 `gh api 'repos/{owner}/{repo}/branches/main' --jq .protected` 应为 `true`，`gh api 'repos/{owner}/{repo}/rules/branches/main' --jq '.[].type'` 应覆盖 `pull_request`、`required_status_checks`、`non_fast_forward`、`deletion`。不要用实际推送来试。
+
+尚未配置 `core.hooksPath` 且没有现有 `pre-push` 的克隆，可以在 Git Bash 安装[本仓防误推钩子](.githooks/pre-push)：
+
+```sh
+dst=$(git rev-parse --git-path hooks/pre-push)
+if [ -z "$(git config --get core.hooksPath)" ] && [ ! -e "$dst" ]; then
+  install -m 755 .githooks/pre-push "$dst"
+fi
+```
+
+如已有钩子请手动整合，不覆盖。本地钩子不约束其他克隆、网页和 API，不能代替服务器端保护。
+
+## 前端如何发版
+
+用户可见的修复、功能和破坏性变更写进 [CHANGELOG 的「未发布」](CHANGELOG.md)。配套框架按两仓影响最大的变化定 SemVer；发布形式和使用者需要的升级说明比提交数量更重要。`package.json` 的开发版本不是已配对的发行号，也不会自动发布到 npm。
+
+两仓分别通过 PR、CI 和 Squash 后，维护者取两个 `main` 的最终 SHA，在后端运行六组联合验收。**正式安装用相同版本标签的前后端**，核对两份 Release 互链、配套 SHA 和验收链接。RC 标为 pre-release；已发布的标签不挪动。版本示例、单端修复和旧线补丁见[框架版本策略](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/versioning.md)。
