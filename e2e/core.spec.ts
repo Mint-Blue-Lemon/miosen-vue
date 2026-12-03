@@ -1,14 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type APIRequestContext, type APIResponse, type Page } from '@playwright/test'
 
-const adminPassword = process.env.CORE_ADMIN_PASSWORD
-const expectedTenancy = process.env.CORE_E2E_EXPECT_TENANCY
-if (expectedTenancy !== undefined && (!process.env.CORE_E2E_URL || !adminPassword)) {
-  throw new Error('Required smoke test configuration is missing')
-}
-test.skip(!process.env.CORE_E2E_URL || !adminPassword, 'Set CORE_E2E_URL and the disposable database admin password')
+const adminPassword = process.env.CORE_ADMIN_PASSWORD!
+const expectedTenancy = process.env.CORE_E2E_EXPECT_TENANCY === 'true'
+const expectedRegistration = process.env.CORE_E2E_EXPECT_REGISTRATION !== 'false'
 
-type LoginConfig = { tenantEnabled: boolean; passwordRegistrationEnabled: boolean }
+type LoginConfig = { tenantEnabled: boolean; passwordRegistrationEnabled: boolean; tenantSelfServiceEnabled: boolean }
 type Menu = { path?: string; children?: Menu[] }
 type UserPage = { records: { username: string }[] }
 type Department = { name: string; children?: Department[] }
@@ -22,10 +19,9 @@ async function ok<T>(response: APIResponse): Promise<T> {
 
 async function loginConfig(request: APIRequestContext) {
   const config = await ok<LoginConfig>(await request.get('/management/user/login'))
-  if (expectedTenancy !== undefined) {
-    expect(String(config.tenantEnabled)).toBe(expectedTenancy)
-    expect(config.passwordRegistrationEnabled).toBe(true)
-  }
+  expect(config.tenantEnabled).toBe(expectedTenancy)
+  expect(config.passwordRegistrationEnabled).toBe(expectedRegistration)
+  if (expectedTenancy && expectedRegistration) expect(config.tenantSelfServiceEnabled).toBe(true)
   return config
 }
 
@@ -39,7 +35,7 @@ async function browserLogin(page: Page, config: LoginConfig) {
   if (config.tenantEnabled) await page.getByRole('textbox', { name: '企业编码' }).fill('PLATFORM')
   else await expect(page.getByRole('textbox', { name: '企业编码' })).toHaveCount(0)
   await page.getByRole('textbox', { name: '用户名' }).fill('admin')
-  await page.getByLabel('密码', { exact: true }).fill(adminPassword!)
+  await page.getByLabel('密码', { exact: true }).fill(adminPassword)
   const login = page.waitForResponse(res => res.request().method() === 'POST'
     && new URL(res.url()).pathname === '/management/user/login')
   await page.getByRole('button', { name: '登录', exact: true }).click()
@@ -89,6 +85,9 @@ test('administrator opens a dynamically mapped management page', async ({ page, 
   const users = await (await response).json()
   expect(Number(users.code)).toBe(200)
   await expect(page.getByRole('cell', { name: 'admin', exact: true }).first()).toBeVisible()
+  await page.reload()
+  await expect(page).toHaveURL(/\/user$/)
+  await expect(page.getByRole('cell', { name: 'admin', exact: true }).first()).toBeVisible()
 })
 
 test('mobile login and workbench fit the viewport', async ({ page, request }) => {
@@ -97,7 +96,7 @@ test('mobile login and workbench fit the viewport', async ({ page, request }) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
-test('anonymous captcha returns an uncached JPEG through the gateway', async ({ request }) => {
+test('anonymous captcha returns an uncached JPEG through the proxy', async ({ request }) => {
   const response = await request.get('/common/image/kaptcha')
   expect(response.status()).toBe(200)
   expect(response.headers()['content-type']).toMatch(/^image\/jpeg/)
@@ -105,10 +104,15 @@ test('anonymous captcha returns an uncached JPEG through the gateway', async ({ 
   expect((await response.body()).subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]))
 })
 
-test('anonymous and registered users respect platform and tenant boundaries', async ({ request }) => {
+test('anonymous access and registration respect the configured boundaries', async ({ request }) => {
   const config = await loginConfig(request)
   expect((await request.get('/management/user/page')).status()).toBe(401)
-  test.skip(!config.passwordRegistrationEnabled, 'Enable registration on the disposable database for this test')
+  if (!config.passwordRegistrationEnabled) {
+    await expectForbidden(await request.post('/management/user/register', {
+      data: { username: 'registration_probe', nickname: 'Registration probe', password: randomUUID(), termsAccepted: true },
+    }))
+    return
+  }
 
   const member = await register(request, config.tenantEnabled)
   const { headers } = member
@@ -139,7 +143,7 @@ test('anonymous and registered users respect platform and tenant boundaries', as
 
 test('local storage uploads and downloads with the same root', async ({ request }) => {
   const { tenantEnabled } = await loginConfig(request)
-  const headers = await token(request, 'admin', adminPassword!, tenantEnabled ? 'PLATFORM' : undefined)
+  const headers = await token(request, 'admin', adminPassword, tenantEnabled ? 'PLATFORM' : undefined)
   const content = `core-smoke-${randomUUID()}`
   const upload = await request.post('/common/file/upload', {
     headers,

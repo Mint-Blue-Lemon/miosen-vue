@@ -7,7 +7,6 @@ import { getErrorMessage, handleErrorCode } from './errorCode'
 import { useUiStore } from '@/stores'
 
 const service = axios.create({
-  baseURL: import.meta.env.VITE_APP_BASE_API || '/',
   timeout: 30000,
 })
 
