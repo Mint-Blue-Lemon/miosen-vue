@@ -88,7 +88,7 @@
         <el-alert type="info" :closable="false" show-icon style="margin-bottom: 16px">
           <template #title>
             {{ authMode === 'role'
-              ? '角色菜单授权：直接修改角色的菜单基线，影响该角色下所有用户。'
+              ? '角色附加授权（可设有效期，基础授权不变）'
               : '用户菜单授权：在角色菜单基础上进行额外授权或排除，不影响角色本身。' }}
           </template>
         </el-alert>
