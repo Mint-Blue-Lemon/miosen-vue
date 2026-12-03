@@ -16,7 +16,7 @@
 
 在支持分支保护的仓库，到 **Settings → Rules → Rulesets → New ruleset → Import a ruleset** 导入[本仓 `main` 规则](.github/rulesets/main.json)，确认 **Active**、目标 `refs/heads/main`、无绕过名单后保存。不要导入后端的同名文件。`Frontend build` 和 `Frontend container` 须来自 GitHub Actions，分支须跟上 `main` 并解决全部评审对话；不允许直接推送、强推或删除。单维护者阶段批准数为 0，不免除提 PR；有独立维护者后再改为 1。跨仓联合验收不是每份 PR 的必需检查。
 
-2026-12-03 核对时仓库私有，GitHub 因套餐限制拒绝配置服务器端保护；Squash 和规则文件本身都不拦直推。所有者自行公开或升级后导入、保存并复核规则：在本仓运行 `gh api 'repos/{owner}/{repo}/branches/main' --jq .protected` 应为 `true`，`gh api 'repos/{owner}/{repo}/rules/branches/main' --jq '.[].type'` 应覆盖 `pull_request`、`required_status_checks`、`non_fast_forward`、`deletion`。不要用实际推送来试。
+2026-12-03 已公开本仓，匿名克隆通过；[GitHub 上实际生效的规则](https://github.com/Mint-Blue-Lemon/miosen-vue/rules/28632346)对管理员同样生效。在本仓运行 `gh api 'repos/{owner}/{repo}/branches/main' --jq .protected` 应为 `true`，`gh api 'repos/{owner}/{repo}/rules/branches/main' --jq '.[].type'` 应覆盖 `pull_request`、`required_status_checks`、`non_fast_forward`、`deletion`。不要用实际推送来试。
 
 尚未配置 `core.hooksPath` 且没有现有 `pre-push` 的克隆，可以在 Git Bash 安装[本仓防误推钩子](.githooks/pre-push)：
 
