@@ -156,11 +156,11 @@
           </div>
         </template>
 
-        <!-- 按钮配置 -->
+        <!-- 接口绑定与按钮配置 -->
         <template v-if="form.menuType === 'C' || form.menuType === 'F'">
           <el-divider />
           <div class="form-section">
-            <div class="form-section__title">按钮配置</div>
+            <div class="form-section__title">{{ form.menuType === 'F' ? '按钮配置' : '接口绑定' }}</div>
             <el-form-item v-if="form.menuType === 'F'" label="按钮类型" prop="buttonType">
               <DictSelect v-model="form.buttonType" type="sys_button_type" placeholder="请选择按钮类型" clearable />
             </el-form-item>
