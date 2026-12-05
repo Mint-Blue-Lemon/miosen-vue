@@ -24,7 +24,7 @@ Miosen 的独立管理前端，由**广州森见未来数字科技有限公司**
 
 只想体验完整后台时，使用后端的 [Docker 单体快速开始](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/docker-quickstart.md)。将两仓克隆到同一父目录，在后端执行 Compose 命令即可从源码构建前端、后端并初始化空库；不用在宿主机安装 Node.js、MySQL 或 Redis，也不需要 Nacos。以下步骤用于修改前端源码和热更新。
 
-1. 准备 **Node.js 22.18+（22.x）或 24.11+**，用 `node -v` 和 `npm -v` 检查。前端仓库使用 `npm` 和提交的锁文件。
+1. 准备 **Node.js 22.22.2+（22.x）或 24.15.0+（24.x，推荐）**；也可使用 26.0.0 及以上，具体范围见 [`package.json`](package.json)。用 `node -v` 和 `npm -v` 检查。前端仓库使用 `npm` 和提交的锁文件。
 2. 从同一父目录克隆下面的仓库。安装已发布版本时，两仓检出相同发行标签，并核对 [Release 中记录的提交](https://github.com/Mint-Blue-Lemon/miosen/blob/main/docs/release-checklist.md#版本记录)。
 
 ```sh
