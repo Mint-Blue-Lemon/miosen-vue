@@ -4,6 +4,7 @@ import { Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import { getNacosConfigs, type NacosConfig } from '@/api/management/monitor'
 import { useEChartsResize } from '@/composables/useEChartsResize'
+import { readEChartsTheme, useEChartsTheme } from '@/composables/useEChartsTheme'
 
 const configs = ref<NacosConfig[]>([])
 const loading = shallowRef(false)
@@ -59,6 +60,7 @@ function handlePageSizeChange(value: number) {
 function renderChart() {
   if (!configChartRef.value) return
   if (!configChart) configChart = echarts.init(configChartRef.value)
+  const theme = readEChartsTheme()
   const typeCounts = new Map<string, number>()
   for (const config of configs.value) {
     const type = config.type || 'text'
@@ -66,7 +68,9 @@ function renderChart() {
   }
   const data = Array.from(typeCounts, ([name, value]) => ({ name, value }))
   configChart.setOption({
-    tooltip: { trigger: 'item' },
+    textStyle: { color: theme.text },
+    color: theme.series,
+    tooltip: { trigger: 'item', backgroundColor: theme.surface, borderColor: theme.border, textStyle: { color: theme.text } },
     legend: {
       type: 'scroll',
       orient: 'horizontal',
@@ -75,6 +79,8 @@ function renderChart() {
       bottom: 4,
       itemWidth: 10,
       itemHeight: 10,
+      textStyle: { color: theme.axis },
+      pageTextStyle: { color: theme.axis },
     },
     series: data.length ? [{
       name: '配置格式',
@@ -84,18 +90,20 @@ function renderChart() {
       data,
       label: { show: false },
       labelLine: { show: false },
-      emphasis: { label: { show: true, formatter: '{b}\n{d}%', fontWeight: 600 } },
-      itemStyle: { borderRadius: 4, borderColor: '#fff', borderWidth: 2 },
+      emphasis: { label: { show: true, formatter: '{b}\n{d}%', fontWeight: 600, color: theme.text } },
+      itemStyle: { borderRadius: 4, borderColor: theme.surface, borderWidth: 2 },
     }] : [],
     graphic: data.length ? undefined : {
       type: 'text',
       left: 'center',
       top: 'middle',
-      style: { text: '暂无配置格式数据', fill: '#909399', fontSize: 13 },
+      style: { text: '暂无配置格式数据', fill: theme.empty, fontSize: 13 },
     },
   }, true)
   resizeChart()
 }
+
+useEChartsTheme(renderChart)
 
 onMounted(() => {
   window.addEventListener('resize', resizeChart)

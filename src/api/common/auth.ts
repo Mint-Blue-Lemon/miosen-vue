@@ -1,7 +1,14 @@
 import axios from 'axios'
 import request from '@/utils/request'
 
-export interface LoginParams {
+export interface PasswordCaptchaProof {
+  captchaId: string
+  captchaCode: string
+}
+
+export type PasswordCaptchaPurpose = 'LOGIN' | 'REGISTER'
+
+export interface LoginParams extends Partial<PasswordCaptchaProof> {
   username: string
   password: string
   code?: string
@@ -13,6 +20,7 @@ export interface LoginConfig {
   tenantEnabled: boolean
   registrationEnabled: boolean
   passwordRegistrationEnabled?: boolean
+  passwordCaptchaEnabled?: boolean
   socialRegistrationEnabled: boolean
   tenantSelfServiceEnabled: boolean
   invitationEnabled: boolean
@@ -44,7 +52,12 @@ export function login(data: LoginParams) {
   })
 }
 
-export interface PasswordRegistration {
+export function getPasswordCaptcha(purpose: PasswordCaptchaPurpose): Promise<ApiResponse<{ id: string; image: string }>> {
+  return request({ url: '/management/user/captcha', method: 'get', params: { purpose },
+    meta: { noAuth: true, silent: true } })
+}
+
+export interface PasswordRegistration extends Partial<PasswordCaptchaProof> {
   username: string
   nickname: string
   password: string

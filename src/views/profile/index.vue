@@ -74,7 +74,7 @@
         <span>所属企业</span>
       </template>
 
-      <el-descriptions :column="2" border>
+      <el-descriptions :column="compact ? 1 : 2" border>
         <el-descriptions-item label="企业名称">{{ tenantInfo.name }}</el-descriptions-item>
         <el-descriptions-item label="企业编码">{{ tenantInfo.tenantCode }}</el-descriptions-item>
         <el-descriptions-item label="联系人">{{ tenantInfo.contactName }}</el-descriptions-item>
@@ -155,6 +155,7 @@
 
 <script setup lang="ts">
 import { validateForm } from '@/utils/form'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { computed, onMounted, reactive, ref, shallowRef } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
@@ -173,6 +174,7 @@ import FileUpload from '@/components/business/FileUpload.vue'
 import { resolveSafeExternalUrl } from '@/utils/safeExternalUrl'
 import { resolveFileUrl } from '@/utils/fileUrl'
 
+const compact = useMediaQuery('(max-width: 640px)')
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()

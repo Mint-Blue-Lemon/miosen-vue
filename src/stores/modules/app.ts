@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { shallowRef, watch } from 'vue'
+import { onScopeDispose, shallowRef, watch } from 'vue'
 import {
   buildPaletteSurfaceTokens,
   buildPaletteTokens,
@@ -21,6 +21,7 @@ interface Preferences {
   paletteId: string
   customPalette: PalettePair | null
   fontSize: 'small' | 'medium' | 'large'
+  density: 'comfortable' | 'compact'
   borderRadius: number
   sidebarCollapsed: boolean
   showTagsView: boolean
@@ -35,11 +36,11 @@ interface Preferences {
 }
 
 const defaults: Preferences = {
-  // 首次访问沿用产品门户的深色工程基调，已保存的用户偏好仍然优先。
-  theme: 'dark',
+  theme: 'auto',
   paletteId: DEFAULT_PALETTE_ID,
   customPalette: null,
   fontSize: 'medium',
+  density: 'comfortable',
   borderRadius: 8,
   sidebarCollapsed: false,
   showTagsView: true,
@@ -64,7 +65,7 @@ function loadPreferences(): Partial<Preferences> & { primaryColor?: string } {
 }
 
 function savePreferences(prefs: Partial<Preferences>) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs))
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)) } catch { /* 存储不可用时仍允许本次会话调整外观。 */ }
 }
 
 export const useAppStore = defineStore('app', () => {
@@ -72,7 +73,7 @@ export const useAppStore = defineStore('app', () => {
 
   const sidebarCollapsed = shallowRef(saved.sidebarCollapsed ?? defaults.sidebarCollapsed)
   const isDark = shallowRef(false)
-  const theme = shallowRef<Preferences['theme']>(saved.theme ?? defaults.theme)
+  const theme = shallowRef<Preferences['theme']>(['light', 'dark', 'auto'].includes(saved.theme ?? '') ? saved.theme! : defaults.theme)
   const legacyAccent = normalizeHexColor(saved.primaryColor)
   const legacyPalette = !saved.paletteId && legacyAccent && !['#d77e50', '#f97316'].includes(legacyAccent)
     ? clonePalettePair(resolvePalettePair(DEFAULT_PALETTE_ID, null))
@@ -86,6 +87,7 @@ export const useAppStore = defineStore('app', () => {
     ? saved.paletteId
     : legacyPalette ? 'custom' : defaults.paletteId)
   const fontSize = shallowRef<Preferences['fontSize']>(saved.fontSize ?? defaults.fontSize)
+  const density = shallowRef<Preferences['density']>(saved.density === 'compact' ? 'compact' : 'comfortable')
   const borderRadius = shallowRef(Math.min(8, Math.max(0, saved.borderRadius ?? defaults.borderRadius)))
   const showTagsView = shallowRef(saved.showTagsView ?? defaults.showTagsView)
   const showBreadcrumb = shallowRef(saved.showBreadcrumb ?? defaults.showBreadcrumb)
@@ -119,9 +121,12 @@ export const useAppStore = defineStore('app', () => {
   }
 
 // 自动模式下监听系统主题变化
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  const colorScheme = window.matchMedia('(prefers-color-scheme: dark)')
+  function handleSystemTheme() {
     if (theme.value === 'auto') applyTheme()
-  })
+  }
+  colorScheme.addEventListener('change', handleSystemTheme)
+  onScopeDispose(() => colorScheme.removeEventListener('change', handleSystemTheme))
 
 // ========== 配色组合 ==========
   function applyPalette() {
@@ -134,6 +139,8 @@ export const useAppStore = defineStore('app', () => {
     })) {
       el.style.setProperty(name, value)
     }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',
+      el.style.getPropertyValue(`--theme-${mode}-canvas`))
   }
 
   function setPalette(id: string) {
@@ -195,6 +202,7 @@ export const useAppStore = defineStore('app', () => {
       paletteId: paletteId.value,
       customPalette: customPalette.value,
       fontSize: fontSize.value,
+      density: density.value,
       borderRadius: borderRadius.value,
       sidebarCollapsed: sidebarCollapsed.value,
       showTagsView: showTagsView.value,
@@ -211,7 +219,7 @@ export const useAppStore = defineStore('app', () => {
 
 // 监听所有偏好设置并在变化时持久化
   watch(
-    [theme, paletteId, customPalette, fontSize, borderRadius, sidebarCollapsed, showTagsView,
+    [theme, paletteId, customPalette, fontSize, density, borderRadius, sidebarCollapsed, showTagsView,
      showBreadcrumb, showLogo, contentFullWidth, enableAnimation, animationType,
      showWatermark, showFooter, enterToConfirm],
     persist,
@@ -225,6 +233,8 @@ export const useAppStore = defineStore('app', () => {
 
   watch(fontSize, applyFontSize)
   watch(borderRadius, applyBorderRadius)
+  watch(density, value => { document.documentElement.dataset.density = value }, { immediate: true })
+  watch(enableAnimation, value => { document.documentElement.dataset.motion = value ? 'full' : 'reduced' }, { immediate: true })
 
 // ========== 重置 ==========
   function resetPreferences() {
@@ -232,6 +242,7 @@ export const useAppStore = defineStore('app', () => {
     paletteId.value = defaults.paletteId
     customPalette.value = defaults.customPalette
     fontSize.value = defaults.fontSize
+    density.value = defaults.density
     borderRadius.value = defaults.borderRadius
     sidebarCollapsed.value = defaults.sidebarCollapsed
     showTagsView.value = defaults.showTagsView
@@ -249,7 +260,7 @@ export const useAppStore = defineStore('app', () => {
   }
 
   return {
-    sidebarCollapsed, isDark, theme, paletteId, customPalette, fontSize, borderRadius,
+    sidebarCollapsed, isDark, theme, paletteId, customPalette, fontSize, density, borderRadius,
     showTagsView, showBreadcrumb, showLogo, contentFullWidth,
     enableAnimation, animationType, showWatermark, showFooter, enterToConfirm, prefDialogVisible,
     toggleSidebar, toggleTheme, setTheme, setPalette, setCustomColor, resetPalette, resetPreferences,

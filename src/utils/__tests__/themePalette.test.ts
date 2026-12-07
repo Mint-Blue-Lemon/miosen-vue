@@ -14,11 +14,29 @@ describe('theme palettes', () => {
       for (const mode of ['light', 'dark'] as const) {
         const surfaces = paletteSurfaces(preset.colors[mode], mode)
         const tokens = buildPaletteTokens(preset.colors, mode)
-        expect(contrastRatio(tokens['--brand-text-accent']!, surfaces.surface)).toBeGreaterThanOrEqual(4.5)
+        for (const background of [surfaces.surface, surfaces.canvas, surfaces.muted, surfaces.selected]) {
+          expect(contrastRatio(tokens['--brand-text-accent']!, background)).toBeGreaterThanOrEqual(4.5)
+          expect(contrastRatio(tokens['--brand-text-hover']!, background)).toBeGreaterThanOrEqual(4.5)
+        }
         expect(contrastRatio(tokens['--admin-action-text']!, tokens['--admin-action-bg']!)).toBeGreaterThanOrEqual(4.5)
+        expect(contrastRatio(tokens['--admin-action-hover-text']!, tokens['--admin-action-hover']!)).toBeGreaterThanOrEqual(4.5)
+        expect(tokens['--admin-action-hover-text']).toBe(tokens['--admin-action-text'])
+        expect(contrastRatio(tokens['--brand-text-hover']!, tokens['--action-soft-hover-bg']!)).toBeGreaterThanOrEqual(4.5)
         expect(contrastRatio(tokens['--brand-accent']!, surfaces.surface)).toBeGreaterThanOrEqual(3)
       }
     }
+  })
+
+  it('separates dark filled controls from readable links and keeps surfaces neutral', () => {
+    const selected = new Set<string>()
+    for (const preset of PALETTE_PRESETS) {
+      const tokens = buildPaletteTokens(preset.colors, 'dark')
+      if (preset.id !== 'zinc') expect(tokens['--admin-action-bg']).not.toBe(tokens['--brand-text-accent'])
+      const surfaces = paletteSurfaces(preset.colors.light, 'light')
+      expect(surfaces.surface).toBe('#ffffff')
+      selected.add(surfaces.selected)
+    }
+    expect(selected.size).toBe(PALETTE_PRESETS.length)
   })
 
   it('adjusts extreme DIY colors while rejecting malformed persisted input', () => {
@@ -28,9 +46,13 @@ describe('theme palettes', () => {
     }
     for (const mode of ['light', 'dark'] as const) {
       const tokens = buildPaletteTokens(pair, mode)
-      const surface = paletteSurfaces(pair[mode], mode).surface
-      expect(contrastRatio(tokens['--brand-text-accent']!, surface)).toBeGreaterThanOrEqual(4.5)
-      expect(contrastRatio(tokens['--brand-accent']!, surface)).toBeGreaterThanOrEqual(3)
+      const surfaces = paletteSurfaces(pair[mode], mode)
+      for (const background of [surfaces.surface, surfaces.canvas, surfaces.muted, surfaces.selected]) {
+        expect(contrastRatio(tokens['--brand-text-accent']!, background)).toBeGreaterThanOrEqual(4.5)
+      }
+      expect(contrastRatio(tokens['--admin-action-text']!, tokens['--admin-action-bg']!)).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(tokens['--admin-action-hover-text']!, tokens['--admin-action-hover']!)).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(tokens['--brand-accent']!, surfaces.surface)).toBeGreaterThanOrEqual(3)
     }
     expect(normalizeHexColor('red; background: url(x)')).toBeNull()
     expect(sanitizePalettePair({ light: pair.light, dark: { ...pair.dark, action: 'bad' } })).toBeNull()

@@ -23,42 +23,50 @@ export const DEFAULT_PALETTE_ID = 'graphite'
 export const PALETTE_PRESETS: PalettePreset[] = [
   {
     id: 'graphite',
-    name: '石墨晨雾',
+    name: '晴空蓝',
     colors: {
-      light: { action: '#406476', accent: '#b77d5d', tint: '#91a8b0' },
-      dark: { action: '#a8c2cb', accent: '#d5a082', tint: '#748d96' },
+      light: { action: '#3564d4', accent: '#309181', tint: '#b6c9ed' },
+      dark: { action: '#3e6cce', accent: '#68bdab', tint: '#8593ad' },
     },
   },
   {
     id: 'ocean',
-    name: '海岸蓝',
+    name: '湖水青',
     colors: {
-      light: { action: '#265d83', accent: '#6a99a7', tint: '#a6c5d4' },
-      dark: { action: '#93c3d9', accent: '#9bbfca', tint: '#658fa2' },
+      light: { action: '#087a91', accent: '#6c7bc4', tint: '#add6dd' },
+      dark: { action: '#208194', accent: '#acace1', tint: '#849fa5' },
     },
   },
   {
     id: 'forest',
     name: '松林绿',
     colors: {
-      light: { action: '#2f654f', accent: '#809777', tint: '#b0c7b7' },
-      dark: { action: '#9bc9ae', accent: '#afc79a', tint: '#719884' },
+      light: { action: '#247758', accent: '#587fa9', tint: '#b6d6c8' },
+      dark: { action: '#2c8063', accent: '#91b0d6', tint: '#8b9f96' },
     },
   },
   {
     id: 'iris',
-    name: '鸢尾灰',
+    name: '柔雾紫',
     colors: {
-      light: { action: '#5e5e86', accent: '#9a85aa', tint: '#c2bfd1' },
-      dark: { action: '#beb9df', accent: '#c5abd0', tint: '#8e899e' },
+      light: { action: '#7952b3', accent: '#4c938c', tint: '#ccc0e1' },
+      dark: { action: '#8660bc', accent: '#85bdb5', tint: '#9d94ac' },
     },
   },
   {
     id: 'rose',
-    name: '暮光灰',
+    name: '月季红',
     colors: {
-      light: { action: '#695868', accent: '#a87d87', tint: '#c9bec4' },
-      dark: { action: '#c9b5c5', accent: '#d5abb7', tint: '#96868e' },
+      light: { action: '#b34f70', accent: '#647fac', tint: '#e0bfcb' },
+      dark: { action: '#b75878', accent: '#9fb5d4', tint: '#ac929d' },
+    },
+  },
+  {
+    id: 'zinc',
+    name: '极简灰',
+    colors: {
+      light: { action: '#42454d', accent: '#607ea7', tint: '#c5c5c8' },
+      dark: { action: '#d0d2d8', accent: '#9cb4d5', tint: '#98989e' },
     },
   },
 ]
@@ -160,40 +168,51 @@ export interface PaletteSurfaces {
 export function paletteSurfaces(colors: PaletteColors, mode: PaletteMode): PaletteSurfaces {
   const tint = parseHex(colors.tint)
   const base = mode === 'light'
-    ? { canvas: '#fafbfb', surface: '#ffffff', sidebar: '#ffffff', muted: '#f8f9fa', selected: '#f1f3f4', border: '#dfe3e5' }
-    : { canvas: '#171a1b', surface: '#202425', sidebar: '#202425', muted: '#272c2e', selected: '#2e3436', border: '#3b4244' }
+    ? { canvas: '#f8f9fb', surface: '#ffffff', sidebar: '#fcfcfd', muted: '#f5f6f8', selected: '#ffffff', border: '#e2e4e9' }
+    : { canvas: '#161719', surface: '#202124', sidebar: '#1b1c1f', muted: '#27282c', selected: '#202124', border: '#383a40' }
   const weights = mode === 'light'
-    ? { canvas: 0.035, surface: 0.005, sidebar: 0.012, muted: 0.025, selected: 0.08, border: 0.04 }
-    : { canvas: 0.055, surface: 0.06, sidebar: 0.065, muted: 0.085, selected: 0.10, border: 0.10 }
+    ? { canvas: 0.018, surface: 0, sidebar: 0.01, muted: 0.012, selected: 0, border: 0.015 }
+    : { canvas: 0.012, surface: 0.012, sidebar: 0.012, muted: 0.018, selected: 0, border: 0.018 }
   return Object.fromEntries(
     (Object.keys(base) as Array<keyof PaletteSurfaces>)
-      .map(key => [key, toHex(mix(parseHex(base[key]), tint, weights[key]))]),
+      .map(key => [key, toHex(key === 'selected'
+        ? mix(parseHex(base[key]), parseHex(colors.action), mode === 'light' ? 0.075 : 0.17)
+        : mix(parseHex(base[key]), tint, weights[key]))]),
   ) as unknown as PaletteSurfaces
 }
 
 export function buildPaletteTokens(pair: PalettePair, mode: PaletteMode): Record<string, string> {
   const surfaces = paletteSurfaces(pair[mode], mode)
   const surface = parseHex(surfaces.surface)
-  const action = ensureContrast(parseHex(pair[mode].action), surface, 4.5, mode)
+  // 实心控件与文字分别校正，避免暗色链接的亮色直接铺满按钮。
+  const textSurface = parseHex([surfaces.surface, surfaces.canvas, surfaces.sidebar, surfaces.muted, surfaces.selected].sort((a, b) =>
+    mode === 'light' ? contrastRatio(a, '#000000') - contrastRatio(b, '#000000')
+      : contrastRatio(b, '#000000') - contrastRatio(a, '#000000'))[0]!)
+  const candidate = ensureContrast(parseHex(pair[mode].action), surface, 3, mode)
+  const actionText = contrastRatio(toHex(candidate), '#ffffff') >= contrastRatio(toHex(candidate), toHex(DARK_TEXT))
+    ? '#ffffff' : toHex(DARK_TEXT)
+  const action = ensureContrast(candidate, parseHex(actionText), 4.5, actionText === '#ffffff' ? 'light' : 'dark')
+  const text = ensureContrast(parseHex(pair[mode].action), textSurface, 4.8, mode)
   const accent = ensureContrast(parseHex(pair[mode].accent), surface, 3, mode)
-  const hover = ensureContrast(mix(action, mode === 'light' ? BLACK : WHITE, 0.12), surface, 4.5, mode)
+  const hover = ensureContrast(mix(action, mode === 'light' ? BLACK : WHITE, 0.08), surface, 3, mode)
+  const textHover = ensureContrast(mix(text, mode === 'light' ? BLACK : WHITE, 0.12), textSurface, 4.8, mode)
   const actionHex = toHex(action)
-  const hoverHex = toHex(hover)
-  const actionText = contrastRatio(actionHex, '#ffffff') >= contrastRatio(actionHex, toHex(DARK_TEXT))
-    ? '#ffffff'
-    : toHex(DARK_TEXT)
+  const hoverHex = toHex(ensureContrast(hover, parseHex(actionText), 4.5, actionText === '#ffffff' ? 'light' : 'dark'))
   const backgroundMix = mode === 'light' ? WHITE : parseHex(surfaces.surface)
   const tokens: Record<string, string> = {
     '--brand-accent': toHex(accent),
     '--brand-surface-soft': toHex(mix(backgroundMix, accent, mode === 'light' ? 0.09 : 0.16)),
-    '--brand-text-accent': actionHex,
-    '--brand-text-hover': hoverHex,
+    '--brand-text-accent': toHex(text),
+    '--brand-text-hover': toHex(textHover),
     '--admin-action-bg': actionHex,
     '--admin-action-hover': hoverHex,
     '--admin-action-text': actionText,
-    '--el-color-primary': actionHex,
-    '--el-color-primary-dark-2': hoverHex,
-    '--sidebar-focus-color': actionHex,
+    '--admin-action-hover-text': actionText,
+    '--action-soft-bg': surfaces.selected,
+    '--action-soft-hover-bg': toHex(mix(parseHex(surfaces.selected), action, 0.04)),
+    '--el-color-primary': toHex(text),
+    '--el-color-primary-dark-2': toHex(textHover),
+    '--sidebar-focus-color': toHex(text),
     '--focus-ring': `0 0 0 3px rgb(${action.r} ${action.g} ${action.b} / ${mode === 'light' ? '22%' : '28%'})`,
   }
   for (const step of [3, 5, 7, 8, 9]) {

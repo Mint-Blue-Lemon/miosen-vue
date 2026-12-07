@@ -527,7 +527,7 @@ onActivated(() => {
 }
 .dept-label {
   font-size: 14px;
-  color: #606266;
+  color: var(--el-text-color-regular);
 }
 .table-actions {
   display: flex;
@@ -538,5 +538,24 @@ onActivated(() => {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .role-page {
+    flex-direction: column;
+  }
+
+  .dept-tree-card {
+    width: 100%;
+  }
+
+  .dept-tree-card :deep(.el-card__body) {
+    max-height: 240px;
+  }
+
+  .role-table-card {
+    flex: none;
+    width: 100%;
+  }
 }
 </style>

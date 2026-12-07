@@ -33,6 +33,7 @@
           ref="formRef"
           :model="form"
           :rules="rules"
+          :validate-on-rule-change="false"
           label-width="0"
           size="large"
           @submit.prevent="handleLogin"
@@ -74,6 +75,8 @@
               show-password
             />
           </el-form-item>
+          <PasswordCaptcha v-if="configReady && captchaEnabled" ref="loginCaptchaField"
+            v-model="loginCaptcha" purpose="LOGIN" :disabled="loading" />
           <el-form-item>
             <el-button
               type="primary"
@@ -145,7 +148,7 @@
       </el-card>
     </div>
 
-    <AccountRegistrationDialog v-if="registrationVisible" :tenant-enabled="tenantEnabled"
+    <AccountRegistrationDialog v-if="registrationVisible" :tenant-enabled="tenantEnabled" :captcha-enabled="captchaEnabled"
       @close="registrationVisible = false" @registered="handleRegistered" />
 <!-- 验证码弹窗 -->
     <el-dialog
@@ -216,6 +219,8 @@
               </el-button>
             </div>
           </el-form-item>
+          <PasswordCaptcha v-if="captchaEnabled" ref="verifyCaptchaField"
+            v-model="verifyCaptcha" purpose="LOGIN" :disabled="verifyLoading" />
           <el-form-item>
             <el-button
               type="primary"
@@ -223,7 +228,7 @@
               class="verify-btn"
               native-type="submit"
               :loading="verifyLoading"
-              :disabled="verifyForm.code.length !== 6"
+              :disabled="verifyForm.code.length !== 6 || (captchaEnabled && !verifyCaptcha)"
             >
               验证
             </el-button>
@@ -247,10 +252,11 @@ import { WarningFilled, Iphone, Message, Check } from '@element-plus/icons-vue'
 import { useUserStore, usePermissionStore, useRuntimeConfigStore } from '@/stores'
 import { getCode } from '@/api/common/auth'
 import { getSocialAuthorizeUrl, getSocialProviders, type SocialProviderItem } from '@/api/common/social'
-import type { LoginParams } from '@/api/common/auth'
+import type { LoginParams, PasswordCaptchaProof } from '@/api/common/auth'
 import { resolveInternalRedirect } from '@/utils/redirect'
 import SocialLoginButton from '@/components/login/SocialLoginButton.vue'
 import AccountRegistrationDialog from '@/components/login/AccountRegistrationDialog.vue'
+import PasswordCaptcha from '@/components/login/PasswordCaptcha.vue'
 import PublicThemeToggle from '@/components/business/PublicThemeToggle.vue'
 import type { RegistrationResult } from '@/api/common/auth'
 
@@ -260,6 +266,11 @@ const userStore = useUserStore()
 const permissionStore = usePermissionStore()
 const runtimeConfigStore = useRuntimeConfigStore()
 const tenantEnabled = computed(() => runtimeConfigStore.tenantEnabled)
+const captchaEnabled = computed(() => !!runtimeConfigStore.config.passwordCaptchaEnabled)
+const loginCaptcha = shallowRef<PasswordCaptchaProof>()
+const verifyCaptcha = shallowRef<PasswordCaptchaProof>()
+const loginCaptchaField = ref<InstanceType<typeof PasswordCaptcha>>()
+const verifyCaptchaField = ref<InstanceType<typeof PasswordCaptcha>>()
 
 const formRef = ref<FormInstance>()
 const loading = shallowRef(false)
@@ -359,7 +370,11 @@ function switchAccount() {
 }
 
 async function handleLogin() {
-  if (!configReady.value || runtimeConfigStore.loading) return
+  if (loading.value || !configReady.value || runtimeConfigStore.loading) return
+  if (captchaEnabled.value && !loginCaptcha.value) {
+    loginError.value = '请输入图形验证码'
+    return
+  }
   const valid = await validateForm(formRef.value)
   if (!valid) return
 
@@ -372,7 +387,7 @@ async function handleLogin() {
       tenantCode: tenantEnabled.value ? form.tenantCode.trim() : undefined,
     }
     setLoginStage('正在验证账号')
-    const result = await userStore.loginAction(loginParams)
+    const result = await userStore.loginAction({ ...loginParams, ...loginCaptcha.value })
 
     if (result.needVerify) {
       verifyData.phone = result.data?.phone || ''
@@ -391,6 +406,7 @@ async function handleLogin() {
   } finally {
     loading.value = false
     setLoginStage('')
+    void loginCaptchaField.value?.refresh()
   }
 }
 
@@ -432,12 +448,13 @@ function startCountdown() {
 }
 
 async function handleVerify() {
-  if (verifyForm.code.length !== 6) return
+  if (verifyLoading.value || verifyForm.code.length !== 6 || (captchaEnabled.value && !verifyCaptcha.value)) return
 
   verifyLoading.value = true
   try {
     const result = await userStore.loginAction({
       ...loginParams,
+      ...verifyCaptcha.value,
       code: verifyForm.code,
       codeType: verifyForm.codeType,
     })
@@ -455,11 +472,13 @@ async function handleVerify() {
   } finally {
     verifyLoading.value = false
     setLoginStage('')
+    if (verifyVisible.value) void verifyCaptchaField.value?.refresh()
   }
 }
 
 function cancelVerify() {
   verifyVisible.value = false
+  verifyCaptcha.value = undefined
   verifyForm.codeType = 0
   verifyForm.code = ''
   if (countdownTimer) {

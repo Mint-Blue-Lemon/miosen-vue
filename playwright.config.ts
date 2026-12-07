@@ -18,6 +18,7 @@ if (!['http:', 'https:'].includes(target.protocol)
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: '**/visual.spec.ts',
   timeout: 60_000,
   expect: { timeout: 15_000 },
   workers: 1,

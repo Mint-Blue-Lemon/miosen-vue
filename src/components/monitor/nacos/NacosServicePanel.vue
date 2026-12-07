@@ -11,7 +11,10 @@ import {
   type NacosServiceDetail,
 } from '@/api/management/monitor'
 import { useEChartsResize } from '@/composables/useEChartsResize'
+import { useMediaQuery } from '@/composables/useMediaQuery'
+import { readEChartsTheme, useEChartsTheme } from '@/composables/useEChartsTheme'
 
+const compact = useMediaQuery('(max-width: 640px)')
 const services = ref<NacosService[]>([])
 const loading = shallowRef(false)
 const errorMessage = shallowRef('')
@@ -92,7 +95,7 @@ function emptyGraphic(message: string) {
     type: 'text',
     left: 'center',
     top: 'middle',
-    style: { text: message, fill: '#909399', fontSize: 13 },
+    style: { text: message, fill: readEChartsTheme().empty, fontSize: 13 },
   }
 }
 
@@ -104,13 +107,15 @@ function renderCharts() {
   if (!serviceHealthChartRef.value || !serviceInstanceChartRef.value) return
   if (!serviceHealthChart) serviceHealthChart = echarts.init(serviceHealthChartRef.value)
   if (!serviceInstanceChart) serviceInstanceChart = echarts.init(serviceInstanceChartRef.value)
+  const theme = readEChartsTheme()
 
   const healthy = services.value.reduce((sum, service) => sum + Math.max(0, Number(service.healthyInstanceCount) || 0), 0)
   const totalInstances = services.value.reduce((sum, service) => sum + Math.max(0, Number(service.ipCount) || 0), 0)
   const unhealthy = Math.max(0, totalInstances - healthy)
   const hasHealthData = totalInstances > 0
   serviceHealthChart.setOption({
-    tooltip: { trigger: 'item' },
+    textStyle: { color: theme.text },
+    tooltip: { trigger: 'item', backgroundColor: theme.surface, borderColor: theme.border, textStyle: { color: theme.text } },
     legend: {
       type: 'scroll',
       orient: 'horizontal',
@@ -119,6 +124,8 @@ function renderCharts() {
       bottom: 4,
       itemWidth: 10,
       itemHeight: 10,
+      textStyle: { color: theme.axis },
+      pageTextStyle: { color: theme.axis },
     },
     series: hasHealthData ? [{
       name: '实例健康状态',
@@ -128,9 +135,9 @@ function renderCharts() {
       data: [{ name: '健康', value: healthy }, { name: '异常', value: unhealthy }],
       label: { show: false },
       labelLine: { show: false },
-      emphasis: { label: { show: true, formatter: '{b}\n{d}%', fontWeight: 600 } },
-      itemStyle: { borderRadius: 4, borderColor: '#fff', borderWidth: 2 },
-      color: ['#67c23a', '#f56c6c'],
+      emphasis: { label: { show: true, formatter: '{b}\n{d}%', fontWeight: 600, color: theme.text } },
+      itemStyle: { borderRadius: 4, borderColor: theme.surface, borderWidth: 2 },
+      color: [theme.success, theme.danger],
     }] : [],
     graphic: hasHealthData ? undefined : emptyGraphic('暂无实例健康数据'),
   }, true)
@@ -141,7 +148,8 @@ function renderCharts() {
     .slice(0, 10)
   const hasServiceData = serviceData.some(item => item.value > 0)
   serviceInstanceChart.setOption({
-    tooltip: { trigger: 'axis' },
+    textStyle: { color: theme.text },
+    tooltip: { trigger: 'axis', backgroundColor: theme.surface, borderColor: theme.border, textStyle: { color: theme.text } },
     grid: { left: 12, right: 16, top: 16, bottom: serviceData.length > 5 ? 64 : 38, containLabel: true },
     xAxis: {
       type: 'category',
@@ -151,14 +159,16 @@ function renderCharts() {
         rotate: serviceData.length > 5 ? 32 : 0,
         hideOverlap: true,
         formatter: formatServiceAxisLabel,
+        color: theme.axis,
       },
+      axisLine: { lineStyle: { color: theme.grid } },
     },
-    yAxis: { type: 'value', minInterval: 1 },
+    yAxis: { type: 'value', minInterval: 1, axisLabel: { color: theme.axis }, splitLine: { lineStyle: { color: theme.grid } } },
     series: hasServiceData ? [{
       name: '实例数',
       type: 'bar',
       data: serviceData.map(item => item.value),
-      itemStyle: { color: '#409eff', borderRadius: [4, 4, 0, 0] },
+      itemStyle: { color: theme.series[0], borderRadius: [4, 4, 0, 0] },
     }] : [],
     graphic: hasServiceData ? undefined : emptyGraphic('暂无实例排行数据'),
   }, true)
@@ -195,6 +205,8 @@ function formatMetadata(metadata: Record<string, unknown> | undefined) {
 function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
 }
+
+useEChartsTheme(renderCharts)
 
 onMounted(() => {
   window.addEventListener('resize', resizeCharts)
@@ -306,7 +318,7 @@ onBeforeUnmount(() => {
           :closable="false"
         />
 
-        <el-descriptions v-if="serviceDetail" :column="3" border size="small" class="service-summary">
+        <el-descriptions v-if="serviceDetail" :column="compact ? 1 : 3" border size="small" class="service-summary">
           <el-descriptions-item label="命名空间">
             {{ serviceDetail.namespaceId || 'public' }}
           </el-descriptions-item>

@@ -14,6 +14,7 @@ function config(overrides: Partial<LoginConfig> = {}): LoginConfig {
     tenantEnabled: false,
     registrationEnabled: false,
     passwordRegistrationEnabled: false,
+    passwordCaptchaEnabled: false,
     socialRegistrationEnabled: false,
     tenantSelfServiceEnabled: false,
     invitationEnabled: false,
@@ -38,6 +39,7 @@ describe('runtime authentication configuration', () => {
       data: config({
         tenantEnabled: true,
         registrationEnabled: true,
+        passwordCaptchaEnabled: true,
         socialRegistrationEnabled: true,
         tenantSelfServiceEnabled: true,
         invitationEnabled: true,
@@ -55,6 +57,7 @@ describe('runtime authentication configuration', () => {
     expect(store.initialized).toBe(true)
     expect(store.tenantEnabled).toBe(true)
     expect(store.registrationEnabled).toBe(true)
+    expect(store.config.passwordCaptchaEnabled).toBe(true)
     expect(store.socialRegistrationEnabled).toBe(true)
     expect(store.tenantSelfServiceEnabled).toBe(true)
     expect(store.invitationEnabled).toBe(true)

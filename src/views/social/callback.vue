@@ -20,6 +20,7 @@ import { ElMessage } from 'element-plus'
 import { CircleCloseFilled, Loading, SuccessFilled } from '@element-plus/icons-vue'
 import { usePermissionStore, useRuntimeConfigStore, useUserStore } from '@/stores'
 import { setTokenData } from '@/utils/auth'
+import { exchangeSocialLogin, type SocialLoginData } from '@/api/common/social'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,12 +52,7 @@ const message = computed(() => {
     : '登录成功，正在跳转…')
 })
 
-async function bootstrapLoginFromQuery() {
-  const token = String(route.query.token || '')
-  const refreshToken = String(route.query.refreshToken || '')
-  const expiresIn = Number(route.query.expiresIn || 0)
-  if (!token) throw new Error('缺少登录令牌')
-
+async function bootstrapLogin({ token, refreshToken, expiresIn }: SocialLoginData) {
   setTokenData({ token, refreshToken, expiresIn })
   userStore.token = token
   await userStore.getInfo()
@@ -93,10 +89,14 @@ async function handleCallbackResult() {
     return
   }
 
-  await bootstrapLoginFromQuery()
-  const profileRequired = String(route.query.profileRequired || '') === 'true'
+  const ticket = typeof route.query.ticket === 'string' ? route.query.ticket : ''
+  if (!ticket) throw new Error('登录凭证无效，请重新授权')
+  await router.replace({ path: route.path })
+  const { data } = await exchangeSocialLogin(ticket)
+  if (!data?.login?.token) throw new Error('登录凭证无效，请重新授权')
+  await bootstrapLogin(data.login)
   successMessage.value = '登录成功，正在进入系统…'
-  await router.replace(profileRequired ? '/person?onboarding=1' : '/home')
+  await router.replace(data.profileRequired ? '/person?onboarding=1' : '/home')
 }
 
 function goBack() {

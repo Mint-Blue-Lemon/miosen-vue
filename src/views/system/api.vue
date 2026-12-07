@@ -14,7 +14,12 @@
           </el-select>
         </el-form-item>
         <el-form-item label="接口版本">
-          <el-input v-model="query.apiVersion" placeholder="如 default / v1 / v2" clearable style="width: 160px" />
+          <el-input v-model="query.apiVersion" placeholder="如 1.0 / 2.0" clearable style="width: 160px" />
+        </el-form-item>
+        <el-form-item label="最近变更">
+          <el-select v-model="query.changeType" clearable placeholder="全部" style="width: 150px">
+            <el-option v-for="(label, key) in API_CHANGE_LABELS" :key="key" :label="label" :value="key" />
+          </el-select>
         </el-form-item>
         <el-form-item label="弃用状态">
           <el-select v-model="query.isDeprecated" placeholder="全部" clearable style="width: 140px">
@@ -33,6 +38,7 @@
       <template #default><el-button link type="primary" @click="reloadPage">重新加载</el-button></template>
     </el-alert>
 
+    <ApiSyncStatus :states="syncStates" />
     <el-card shadow="never" class="table-card">
       <div class="table-toolbar">
         <div class="toolbar-left">
@@ -47,13 +53,18 @@
             <DictTag type="sys_http_method" :value="scope.row.httpMethod" size="small" />
           </template>
         </el-table-column>
-        <el-table-column prop="apiVersion" label="接口版本" width="120" align="center">
+        <el-table-column label="可用版本" min-width="150" show-overflow-tooltip>
           <template #default="scope">
-            <el-tag size="small" type="info">{{ scope.row.apiVersion || 'default' }}</el-tag>
+            {{ scope.row.availableVersions?.join(' / ') || '暂无可用定义' }}
           </template>
         </el-table-column>
         <el-table-column prop="path" label="路径" min-width="250" show-overflow-tooltip />
         <el-table-column prop="description" label="描述" min-width="180" show-overflow-tooltip />
+        <el-table-column label="最近变更" width="140">
+          <template #default="{ row }"><el-tag v-if="row.changeType" :type="changeTone(row.changeType)" size="small">{{ API_CHANGE_LABELS[row.changeType] || row.changeType }}</el-tag><span v-else>-</span></template>
+        </el-table-column>
+        <el-table-column prop="revision" label="修订号" width="90" align="center" />
+        <el-table-column prop="changedAt" label="变更时间" width="180" />
         <el-table-column prop="module" label="模块" width="120" show-overflow-tooltip />
         <el-table-column prop="isDeprecated" label="弃用状态" width="100" align="center">
           <template #default="scope">
@@ -65,9 +76,13 @@
             <DictTag type="sys_perm_type" :value="scope.row.permType" size="small" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="100" align="center" fixed="right">
+        <el-table-column label="状态" width="90" align="center">
+          <template #default="{ row }"><DictTag type="sys_common_status" :value="row.status" size="small" /></template>
+        </el-table-column>
+        <el-table-column label="操作" width="170" align="center" fixed="right">
           <template #default="scope">
             <el-button type="primary" link size="small" :disabled="syncLoading || submitLoading" @click="handleEdit(scope.row)">设置权限</el-button>
+            <el-button type="primary" link size="small" @click="showHistory(scope.row)">变更记录</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -83,7 +98,6 @@
         <el-descriptions-item label="请求方法">
           <DictTag type="sys_http_method" :value="form.httpMethod" size="small" />
         </el-descriptions-item>
-        <el-descriptions-item label="接口版本">{{ form.apiVersion || 'default' }}</el-descriptions-item>
         <el-descriptions-item label="路径">{{ form.path }}</el-descriptions-item>
         <el-descriptions-item label="描述">{{ form.description || '-' }}</el-descriptions-item>
         <el-descriptions-item label="模块">{{ form.module || '-' }}</el-descriptions-item>
@@ -95,9 +109,13 @@
         <el-form-item label="权限类型">
           <DictSelect v-model="form.permType" type="sys_perm_type" />
         </el-form-item>
+        <el-form-item label="状态">
+          <DictSelect v-model="form.status" type="sys_common_status" value-type="number" />
+        </el-form-item>
       </el-form>
       <template #footer><el-button :disabled="submitLoading" @click="dialogVisible = false">取消</el-button><el-button type="primary" :loading="submitLoading" @click="submitForm">确定</el-button></template>
     </el-dialog>
+    <ApiHistoryDrawer v-model="historyVisible" :api="selectedApi" />
   </div>
 </template>
 
@@ -105,13 +123,20 @@
 import { computed, ref, reactive, onMounted } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import { ElMessage, type FormInstance } from 'element-plus'
-import { getApiPage, getApiServices, syncApis, updateApi } from '@/api/management/api'
+import { getApiPage, getApiServices, getApiSyncStates, syncApis, updateApi, type ApiSyncState } from '@/api/management/api'
+import ApiSyncStatus from './api/ApiSyncStatus.vue'
+import ApiHistoryDrawer from './api/ApiHistoryDrawer.vue'
+import { API_CHANGE_LABELS, changeTone } from './api/apiChanges'
 import DictTag from '@/components/business/DictTag.vue'
 import DictSelect from '@/components/business/DictSelect.vue'
 
 const services = ref<string[]>([])
+const syncStates = ref<ApiSyncState[]>([])
+const historyVisible = ref(false)
+const selectedApi = ref<{ id: number; path: string; description?: string; apiVersion?: string } | null>(null)
+function showHistory(row: any) { selectedApi.value = row; historyVisible.value = true }
 
-const query = reactive({ pageNum: 1, pageSize: 10, path: '', httpMethod: '', serviceName: '', apiVersion: '', isDeprecated: undefined as number | undefined })
+const query = reactive({ pageNum: 1, pageSize: 10, path: '', httpMethod: '', serviceName: '', apiVersion: '', changeType: '', isDeprecated: undefined as number | undefined })
 const tableData = ref<any[]>([])
 const total = ref(0)
 const tableLoading = ref(false)
@@ -119,7 +144,8 @@ const submitLoading = ref(false)
 const syncLoading = ref(false)
 const listLoadError = ref('')
 const serviceLoadError = ref('')
-const loadError = computed(() => listLoadError.value || serviceLoadError.value)
+const syncStateError = ref('')
+const loadError = computed(() => listLoadError.value || serviceLoadError.value || syncStateError.value)
 let listRequestSequence = 0
 
 function isEnabledFlag(value: unknown): boolean {
@@ -158,6 +184,7 @@ function resetQuery() {
   query.httpMethod = ''
   query.serviceName = ''
   query.apiVersion = ''
+  query.changeType = ''
   query.isDeprecated = undefined
   query.pageNum = 1
   loadList()
@@ -179,6 +206,7 @@ async function handleSync() {
   } catch (error) {
     ElMessage.error(error instanceof Error && error.message ? error.message : '接口同步失败，请重试')
   } finally {
+    await loadSyncStates()
     syncLoading.value = false
   }
 }
@@ -211,14 +239,7 @@ async function submitForm() {
   try {
     await updateApi({
       id: form.id,
-      path: form.path,
-      httpMethod: form.httpMethod,
-      serviceName: form.serviceName,
-      module: form.module,
-      description: form.description,
       permType: form.permType,
-      apiVersion: form.apiVersion,
-      isDeprecated: isEnabledFlag(form.isDeprecated) ? 1 : 0,
       status: form.status,
       version: form.version,
     })
@@ -245,11 +266,17 @@ async function loadServices() {
   }
 }
 
+async function loadSyncStates() {
+  syncStateError.value = ''
+  try { syncStates.value = (await getApiSyncStates()).data }
+  catch (error) { syncStateError.value = error instanceof Error ? error.message : '同步状态加载失败' }
+}
+
 function reloadPage() {
-  void Promise.all([loadList(), loadServices()])
+  void Promise.all([loadList(), loadServices(), loadSyncStates()])
 }
 
 onMounted(() => {
-  void Promise.all([loadList(), loadServices()])
+  void Promise.all([loadList(), loadServices(), loadSyncStates()])
 })
 </script>
