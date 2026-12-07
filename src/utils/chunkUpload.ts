@@ -1,4 +1,6 @@
 import request from '@/utils/request'
+import axios from 'axios'
+import { getUploadPolicy, recordFile, uploadFile } from '@/api/common/file'
 
 export interface DirectUploadPolicy {
   accessId: string
@@ -71,27 +73,15 @@ export async function uploadChunk(
   return { ...res.data, percent: Math.round((res.data.uploaded / totalChunks) * 100) }
 }
 
-/**
- * 获取直传凭证。后端在默认存储为 OSS/COS/MinIO 时返回凭证；
- * 默认存储为 local（服务器中转）时接口返回业务错误，调用方回退到普通上传。
- */
-export async function getDirectUploadPolicy(): Promise<DirectUploadPolicy | null> {
-  try {
-    const res = await request({ url: '/common/file/upload-policy', method: 'get' })
-    const data = res?.data ?? res
-    if (!data || !data.host || !data.policy || !data.signature) return null
-    return data as DirectUploadPolicy
-  } catch {
-    return null
-  }
+async function getDirectUploadPolicy(fileSize: number): Promise<DirectUploadPolicy | null> {
+  const res = await getUploadPolicy(fileSize)
+  const data = res.data
+  if (data?.uploadMode === 'server') return null
+  if (!data?.host || !data.policy || !data.signature) throw new Error('上传凭证不完整，请检查存储配置')
+  return data as DirectUploadPolicy
 }
 
-/** 记录直传文件到数据库 */
-export async function recordDirectUpload(data: { url: string; name: string; type?: string; size: number }) {
-  return request({ url: '/common/file/record', method: 'post', data })
-}
-
-/** 上传到云存储（OSS/COS/MinIO POST 直传） */
+/** OSS 请求使用独立 Axios 调用，不附带平台认证信息。 */
 async function directCloudUpload(
   file: File,
   policy: DirectUploadPolicy,
@@ -107,27 +97,16 @@ async function directCloudUpload(
   formData.append('success_action_status', '200')
   formData.append('file', file, file.name)
 
-  await new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', policy.host, true)
-    xhr.upload.onprogress = (e) => {
-      if (onProgress && e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100))
-    }
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve()
-      else reject(new Error(`云存储上传失败（HTTP ${xhr.status}）`))
-    }
-    xhr.onerror = () => reject(new Error('云存储上传失败，请检查网络或 OSS 跨域配置'))
-    xhr.send(formData)
+  await axios.post(policy.host, formData, {
+    timeout: 120000,
+    onUploadProgress: event => {
+      if (event.total) onProgress?.(Math.round((event.loaded / event.total) * 95))
+    },
   })
 
   const url = policy.fileUrl || buildCloudUrl(policy, objectKey)
-  try {
-    await recordDirectUpload({ url, name: file.name, type: file.type, size: file.size })
-  } catch (e) {
-    // 记录失败不影响文件已上传成功，交由文件管理页后续清理。
-    console.warn('记录直传文件失败', e)
-  }
+  await recordFile({ url, name: file.name, type: file.type, size: file.size })
+  onProgress?.(100)
   return { url }
 }
 
@@ -164,18 +143,14 @@ export async function smartUpload(
   file: File,
   options?: {
     onProgress?: (percent: number) => void
-    directUploadUrl?: string  // 普通上传的 URL
   }
 ): Promise<{ url: string; fileId?: number }> {
-  const config = await getChunkConfig()
+  const policy = await getDirectUploadPolicy(file.size)
+  if (policy) return directCloudUpload(file, policy, options?.onProgress)
 
-  // 小于阈值时优先尝试云存储直传（OSS/COS/MinIO），失败或未配置则回退服务器中转
+  const config = await getChunkConfig()
   if (file.size < config.chunkThreshold) {
-    const policy = await getDirectUploadPolicy()
-    if (policy) {
-      return directCloudUpload(file, policy, options?.onProgress)
-    }
-    return directUpload(file, options?.directUploadUrl, options?.onProgress)
+    return directUpload(file, options?.onProgress)
   }
 
   // 大于阈值，走分片上传
@@ -185,21 +160,12 @@ export async function smartUpload(
 /** 普通上传 */
 async function directUpload(
   file: File,
-  url = '/common/file/upload',
   onProgress?: (percent: number) => void
 ): Promise<{ url: string }> {
   const formData = new FormData()
   formData.append('file', file)
-  const res = await request({
-    url,
-    method: 'post',
-    data: formData,
-    headers: { 'Content-Type': 'multipart/form-data' },
-    onUploadProgress: (e: any) => {
-      if (onProgress && e.total) {
-        onProgress(Math.round((e.loaded / e.total) * 100))
-      }
-    },
+  const res = await uploadFile(formData, event => {
+    if (event.total) onProgress?.(Math.round((event.loaded / event.total) * 100))
   })
   return { url: res.data || res }
 }

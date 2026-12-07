@@ -26,9 +26,8 @@ const activeTab = shallowRef('config')
 </template>
 
 <style scoped>
-.notify-maintenance { padding: 20px; }
+.notify-maintenance { min-width: 0; }
 .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .page-header h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 0; }
 .page-header p { margin: 6px 0 0; color: var(--el-text-color-secondary); }
-@media (max-width: 760px) { .notify-maintenance { padding: 12px; } }
 </style>

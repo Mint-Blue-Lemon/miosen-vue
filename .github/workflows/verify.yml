@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=high --registry=https://registry.npmjs.org
       - run: npm run test:unit
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:appearance
       - run: npm run build
   container:
     name: Frontend container

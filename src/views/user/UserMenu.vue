@@ -6,16 +6,19 @@
     <!-- 左侧：角色/用户列表 -->
     <el-card v-loading="pageLoading" shadow="never" class="user-list-card">
       <template #header>
-        <div style="display: flex; justify-content: space-between; align-items: center">
+        <div class="authorization-header">
           <span class="card-title">{{ authMode === 'role' ? '角色列表' : '用户列表' }}</span>
-          <el-radio-group v-model="authMode" size="small" @change="handleModeChange">
+          <el-radio-group v-model="authMode" size="small" :disabled="pageLoading" @change="handleModeChange">
             <el-radio-button value="role">角色</el-radio-button>
             <el-radio-button value="user">用户</el-radio-button>
           </el-radio-group>
         </div>
       </template>
       <el-input v-model="listFilter" name="authorizationTarget" autocomplete="off" :aria-label="authMode === 'role' ? '搜索角色' : '搜索用户'" :placeholder="authMode === 'role' ? '搜索角色…' : '搜索用户…'" clearable prefix-icon="Search" style="margin-bottom: 12px" />
-      <el-scrollbar max-height="calc(100vh - 320px)">
+      <el-alert v-if="authMode === 'user' && userListError" :title="userListError" type="error" :closable="false">
+        <el-button link type="primary" @click="loadUsers">重新加载</el-button>
+      </el-alert>
+      <el-scrollbar v-loading="authMode === 'user' && userListLoading" max-height="calc(100vh - 320px)">
         <!-- 角色列表 -->
         <div v-if="authMode === 'role'">
           <button
@@ -35,26 +38,39 @@
         <!-- 用户列表 -->
         <div v-else>
           <button
-            v-for="user in filteredUsers"
+            v-for="user in users"
             :key="user.id"
             type="button"
             class="user-item"
             :class="{ active: currentUser?.id === user.id }"
             :aria-pressed="currentUser?.id === user.id"
-            :disabled="pageLoading || Boolean(pageLoadError)"
+            :disabled="userListLoading || Boolean(userListError)"
             @click="selectUser(user)"
           >
-            <div class="user-item__name">{{ user.userName || user.username || user.name }}</div>
-            <div class="user-item__desc">{{ user.deptName || user.description || '-' }}</div>
+            <div class="user-item__name">{{ user.username }}</div>
+            <div class="user-item__desc">{{ [user.nickname, user.tenantName].filter(Boolean).join(' · ') || '-' }}</div>
           </button>
+          <el-empty v-if="!userListLoading && !userListError && !users.length" description="没有匹配的用户" :image-size="60" />
         </div>
       </el-scrollbar>
+      <el-pagination
+        v-if="authMode === 'user' && userTotal > userPageSize"
+        class="user-pagination"
+        v-model:current-page="userPage"
+        :page-size="userPageSize"
+        :total="userTotal"
+        :disabled="userListLoading"
+        :pager-count="5"
+        layout="prev, pager, next"
+        small
+        @current-change="loadUsers"
+      />
     </el-card>
 
     <!-- 右侧：菜单授权 -->
     <el-card v-loading="authorizationLoading" shadow="never" class="menu-auth-card">
       <template #header>
-        <div style="display: flex; justify-content: space-between; align-items: center">
+        <div class="authorization-header">
           <span>
             <span class="card-title">菜单授权</span>
             <el-tag v-if="authMode === 'role' && currentRole" type="warning" style="margin-left: 8px">{{ currentRole.name }}</el-tag>
@@ -78,7 +94,7 @@
 
       <template v-else-if="!authorizationLoading">
         <!-- 图例 -->
-        <div style="display: flex; gap: 16px; margin-bottom: 16px; font-size: 13px">
+        <div class="authorization-legend">
           <span><span class="legend-dot legend-role"></span> 基线菜单</span>
           <span><span class="legend-dot legend-remove"></span> 基线菜单已移除</span>
           <span><span class="legend-dot legend-add"></span> 额外新增授权</span>
@@ -161,18 +177,24 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { User } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getAssignableMenuTree } from '@/api/management/menu'
-import { getUserPage, getRoleList, normalizeUserPage } from '@/api/management/user'
+import { getUserPage, getRoleList, normalizeUserPage, type UserRecord } from '@/api/management/user'
 import { getUserMenus as getUserMenuList, getRoleMenusByUserId, saveUserMenus } from '@/api/management/userMenu'
 import { getRoleMenuTimes, getRoleMenuBaseline, saveRoleMenuTimes } from '@/api/management/roleMenuTime'
 
 const authMode = ref<'role' | 'user'>('role')
 const listFilter = ref('')
 const roles = ref<any[]>([])
-const users = ref<any[]>([])
+const users = ref<UserRecord[]>([])
+const userPage = ref(1)
+const userPageSize = 20
+const userTotal = ref(0)
+const userListLoading = ref(false)
+const userListError = ref('')
+let userListSequence = 0
 const currentRole = ref<any>(null)
 const currentUser = ref<any>(null)
 const assignableMenuTree = ref<any[]>([])
@@ -198,13 +220,8 @@ const filteredRoles = computed(() => {
   return roles.value.filter((r: any) => (r.name || '').toLowerCase().includes(kw))
 })
 
-const filteredUsers = computed(() => {
-  if (!listFilter.value) return users.value
-  const kw = listFilter.value.toLowerCase()
-  return users.value.filter((u: any) => (u.userName || u.username || u.name || '').toLowerCase().includes(kw))
-})
-
 function handleModeChange() {
+  listFilter.value = ''
   authorizationRequestSequence++
   currentRole.value = null
   currentUser.value = null
@@ -264,13 +281,41 @@ async function loadRoles() {
 }
 
 async function loadUsers() {
-  const res = await getUserPage({ pageNum: 1, pageSize: 1000 })
-  const page = normalizeUserPage(res)
-  users.value = normalizeRows(page?.records).map(user => ({
-    ...user,
-    id: numericId(user.id),
-  })).filter(user => user.id !== null)
+  const sequence = ++userListSequence
+  userListLoading.value = true
+  userListError.value = ''
+  try {
+    const res = await getUserPage({ pageNum: userPage.value, pageSize: userPageSize, username: listFilter.value.trim() || undefined })
+    if (sequence !== userListSequence) return
+    const page = normalizeUserPage(res)
+    if (!page) throw new Error('用户列表响应格式异常')
+    users.value = page.records.flatMap(user => {
+      const id = numericId(user?.id)
+      return id === null ? [] : [{ ...user, id }]
+    })
+    userTotal.value = page.total
+  } catch {
+    if (sequence !== userListSequence) return
+    users.value = []
+    userTotal.value = 0
+    userListError.value = '用户列表加载失败'
+  } finally {
+    if (sequence === userListSequence) userListLoading.value = false
+  }
 }
+
+watch([authMode, listFilter], ([mode], [previousMode], onCleanup) => {
+  userListSequence++
+  if (mode !== 'user') return
+  userPage.value = 1
+  userTotal.value = 0
+  users.value = []
+  userListError.value = ''
+  userListLoading.value = true
+  const timer = setTimeout(() => void loadUsers(), mode === previousMode ? 250 : 0)
+  onCleanup(() => clearTimeout(timer))
+})
+onUnmounted(() => { userListSequence++ })
 
 function cleanTree(menus: unknown): any[] {
   return normalizeRows(menus).map((m: any) => {
@@ -519,15 +564,11 @@ async function loadPage() {
   currentRole.value = null
   currentUser.value = null
   resetAuthorizationView()
-  const results = await Promise.allSettled([
-    loadRoles(),
-    loadUsers(),
-  ])
+  const [result] = await Promise.allSettled([loadRoles()])
   if (requestSequence === authorizationRequestSequence) {
-    const failed = results.filter(result => result.status === 'rejected')
-    if (failed.length) pageLoadError.value = '授权页面初始化失败，请重新加载'
+    if (result.status === 'rejected') pageLoadError.value = '角色列表加载失败，请重新加载'
+    pageLoading.value = false
   }
-  if (requestSequence === authorizationRequestSequence) pageLoading.value = false
 }
 
 onMounted(() => {
@@ -553,9 +594,36 @@ onMounted(() => {
 .user-list-card :deep(.el-card__body) {
   padding: 12px;
 }
+.user-pagination {
+  justify-content: center;
+  margin-top: 8px;
+}
 .card-title {
   font-weight: 600;
   font-size: 15px;
+}
+.authorization-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.authorization-header > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.authorization-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  font-size: var(--font-sm);
+}
+.authorization-legend > span {
+  white-space: nowrap;
 }
 .user-item {
   display: block;
@@ -585,15 +653,20 @@ onMounted(() => {
 .user-item__name {
   font-weight: 500;
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 .user-item__desc {
   font-size: 12px;
   color: var(--el-text-color-secondary);
   margin-top: 2px;
+  overflow-wrap: anywhere;
 }
 .menu-auth-card {
   flex: 1;
   min-width: 0;
+}
+.menu-auth-card :deep(.el-tree) {
+  overflow-x: auto;
 }
 .menu-node {
   display: inline-flex;

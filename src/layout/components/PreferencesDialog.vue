@@ -47,6 +47,15 @@
         </div>
 
         <div class="pref-section">
+          <div class="pref-label">界面密度</div>
+          <el-segmented
+            v-model="appStore.density"
+            :options="[{ label: '舒适', value: 'comfortable' }, { label: '紧凑', value: 'compact' }]"
+            aria-label="界面密度"
+          />
+        </div>
+
+        <div class="pref-section">
           <div class="pref-label">圆角大小</div>
           <div class="radius-control">
             <el-slider v-model="appStore.borderRadius" :min="0" :max="8" :step="2" show-stops aria-label="圆角大小" />
@@ -143,7 +152,7 @@ function handleReset() {
 }
 
 .pref-label {
-  font-size: 13px;
+  font-size: var(--font-sm);
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 10px;
@@ -255,7 +264,7 @@ function handleReset() {
 }
 
 .theme-name {
-  font-size: 12px;
+  font-size: var(--font-sm);
   color: var(--text-secondary);
 }
 
@@ -273,7 +282,7 @@ function handleReset() {
 }
 
 .pref-item__label {
-  font-size: 13px;
+  font-size: var(--font-sm);
   color: var(--text-primary);
 }
 

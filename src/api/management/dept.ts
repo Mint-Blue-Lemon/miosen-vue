@@ -17,5 +17,5 @@ export function saveDept(data: any) {
 }
 
 export function deleteDept(id: number) {
-  return request({ url: `/management/dept/${id}`, method: 'delete' })
+  return request({ url: `/management/dept/${id}`, method: 'delete', meta: { silent: true } })
 }

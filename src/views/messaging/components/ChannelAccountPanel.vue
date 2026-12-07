@@ -226,9 +226,11 @@ onMounted(loadAccounts)
       <el-table-column label="更新时间" width="180"><template #default="scope">{{ formatDate(scope.row.updateTime) }}</template></el-table-column>
       <el-table-column label="操作" width="150" fixed="right" align="center">
         <template #default="scope">
+          <div class="table-actions">
           <el-tooltip content="测试发送"><el-button circle link type="success" :icon="Connection" :aria-label="`测试渠道账户 ${scope.row.name}`" :disabled="scope.row.status !== 0 || actionBusy" @click="openTest(scope.row)" /></el-tooltip>
           <el-tooltip content="编辑"><el-button circle link type="primary" :icon="Edit" :aria-label="`编辑渠道账户 ${scope.row.name}`" :disabled="actionBusy" @click="openEdit(scope.row)" /></el-tooltip>
           <el-tooltip content="删除"><el-button circle link type="danger" :icon="Delete" :aria-label="`删除渠道账户 ${scope.row.name}`" :disabled="actionBusy" :loading="deletingId === scope.row.id" @click="removeAccount(scope.row)" /></el-tooltip>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -277,6 +279,7 @@ onMounted(loadAccounts)
 
 <style scoped>
 .panel { min-height: 360px; }
-.toolbar, .filters { display: flex; align-items: center; gap: 10px; }
+.toolbar, .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
 .toolbar { justify-content: space-between; margin-bottom: 16px; }
+.filters > * { max-width: 100%; }
 </style>

@@ -57,7 +57,7 @@
     </el-card>
 
     <el-dialog v-model="detailVisible" title="操作日志详情" width="min(700px, 94vw)">
-      <el-descriptions :column="2" border>
+      <el-descriptions class="operation-detail" :column="compact ? 1 : 2" label-width="104px" border>
         <el-descriptions-item label="操作模块">{{ detail.title }}</el-descriptions-item>
         <el-descriptions-item label="业务类型"><DictTag type="sys_oper_type" :value="detail.businessType" size="small" /></el-descriptions-item>
         <el-descriptions-item label="请求方式">{{ detail.requestMethod }}</el-descriptions-item>
@@ -85,7 +85,9 @@ import { getOperLogPage, deleteOperLog, cleanOperLog } from '@/api/management/lo
 import { ButtonType } from '@/constants/buttonType'
 import DictTag from '@/components/business/DictTag.vue'
 import DictSelect from '@/components/business/DictSelect.vue'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 
+const compact = useMediaQuery('(max-width: 640px)')
 const query = reactive({ pageNum: 1, pageSize: 10, title: '', operName: '', businessType: '' as string | number, beginTime: '', endTime: '' })
 const tableData = ref<any[]>([])
 const total = ref(0)
@@ -169,3 +171,8 @@ async function handleClean() {
 
 onMounted(() => { loadList() })
 </script>
+
+<style scoped>
+.operation-detail :deep(.el-descriptions__label) { white-space: nowrap; }
+.operation-detail :deep(.el-descriptions__content) { overflow-wrap: anywhere; }
+</style>

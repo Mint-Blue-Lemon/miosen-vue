@@ -1,5 +1,42 @@
 import request from '@/utils/request'
 
+export interface ApiSyncState {
+  serviceName: string
+  apiVersion: string
+  releaseId?: string
+  generation?: number
+  status: string
+  apiCount?: number
+  syncTime?: string
+  lastAttemptTime?: string
+  lastAttemptReleaseId?: string
+  lastError?: string
+}
+
+export interface ApiRevision {
+  id: number
+  revision: number
+  apiVersion?: string
+  changeType: string
+  releaseId?: string
+  generation?: number
+  createTime?: string
+  summary: string
+  diffJson: string
+}
+
+export function getApiSyncStates() {
+  return request({ url: '/management/api/sync-states', method: 'get' })
+}
+
+export function getApiRevisions(id: number, pageNum: number) {
+  return request({ url: `/management/api/${id}/revisions`, method: 'get', params: { pageNum, pageSize: 10 } })
+}
+
+export function getApiDefinition(id: number, apiVersion?: string) {
+  return request({ url: `/management/api/${id}/definition`, method: 'get', params: { apiVersion } })
+}
+
 export function getApiPage(params: any) {
   return request({ url: '/management/api/page', method: 'get', params })
 }

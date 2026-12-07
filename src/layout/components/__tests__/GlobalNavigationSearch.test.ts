@@ -94,6 +94,21 @@ describe('GlobalNavigationSearch', () => {
     wrapper.unmount()
   })
 
+  it('does not navigate while Enter confirms a Chinese input method selection', async () => {
+    const wrapper = mountSearch()
+    await wrapper.get('[aria-label="搜索页面"]').trigger('click')
+
+    const input = wrapper.get('input[aria-label="搜索导航"]')
+    await input.setValue('项目')
+    await input.trigger('keydown', { key: 'Enter', isComposing: true })
+
+    expect(mocks.push).not.toHaveBeenCalled()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(mocks.push).toHaveBeenCalledWith('/project/center')
+    wrapper.unmount()
+  })
+
   it('prevents the layout from handling Escape while the search dialog is open', async () => {
     const wrapper = mountSearch()
     await wrapper.get('[aria-label="搜索页面"]').trigger('click')

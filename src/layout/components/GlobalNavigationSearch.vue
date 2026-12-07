@@ -78,6 +78,7 @@ import { Close, Search } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores'
 import { buildNavigationCommands, filterNavigationCommands } from '@/router/navigationCommands'
 import type { MenuTreeNode } from '@/router/menuTree'
+import { isComposingEvent } from '@/utils/keyboard'
 
 const userStore = useUserStore()
 const router = useRouter()
@@ -117,6 +118,7 @@ function selectCommand(command: { path: string }) {
 }
 
 function handleInputKeydown(event: KeyboardEvent) {
+  if (isComposingEvent(event)) return
   if (!results.value.length) {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -144,6 +146,7 @@ function handleInputKeydown(event: KeyboardEvent) {
 }
 
 function handleGlobalKeydown(event: KeyboardEvent) {
+  if (isComposingEvent(event)) return
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     openSearch()

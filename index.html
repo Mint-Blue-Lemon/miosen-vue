@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="/core-mark.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#080b10">
+    <meta name="theme-color" content="#f8f9fb">
     <meta
       name="description"
       content="Miosen Core 管理控制台"
@@ -13,29 +13,26 @@
     <!-- 首屏在 JS 加载前按本地偏好设置主题，避免刷新时闪白或闪黑。 -->
     <style>
       html {
-        background-color: #080b10;
+        background-color: #f8f9fb;
       }
 
       html[data-theme='light'] {
-        background-color: #f4f5f7;
+        background-color: #f8f9fb;
       }
 
       html.dark {
-        background-color: #080b10;
+        background-color: #161719;
       }
     </style>
     <script>
       ;(function () {
         try {
-          if (typeof Storage === 'undefined' || !window.localStorage) {
-            return
-          }
-
-          var theme = 'dark'
+          var theme = 'auto'
           try {
-            theme = JSON.parse(localStorage.getItem('preferences') || '{}').theme || 'dark'
+            var saved = JSON.parse(localStorage.getItem('preferences') || '{}')
+            theme = saved && ['light', 'dark', 'auto'].includes(saved.theme) ? saved.theme : 'auto'
           } catch (error) {
-            theme = 'dark'
+            theme = 'auto'
           }
           if (theme === 'auto') {
             theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
@@ -44,6 +41,7 @@
           if (theme === 'dark') {
             document.documentElement.classList.add('dark')
           }
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#161719' : '#f8f9fb')
         } catch (error) {
           console.warn('Failed to apply initial theme:', error)
         }

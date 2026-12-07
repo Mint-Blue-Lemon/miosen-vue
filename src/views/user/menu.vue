@@ -105,7 +105,7 @@
               <el-input v-model="form.pagePath" placeholder="请输入 src/views 下的组件路径，如 user/index" />
             </el-form-item>
             <el-form-item label="图标" prop="icon">
-              <el-popover :visible="iconPopoverVisible" placement="bottom-start" :width="340" trigger="click">
+              <el-popover :visible="iconPopoverVisible" placement="bottom-start" width="min(340px, calc(100vw - 24px))" trigger="click">
                 <template #reference>
                   <el-input
                     v-model="form.icon"
@@ -208,7 +208,7 @@
 
     <!-- 接口选择弹窗（从表单内打开） -->
     <el-dialog v-model="apiSelectVisible" title="选择接口" width="min(600px, 94vw)" append-to-body destroy-on-close>
-      <el-input v-model="apiFilterText" placeholder="搜索接口" clearable style="margin-bottom: 12px">
+      <el-input v-model="apiFilterText" aria-label="搜索接口" placeholder="搜索接口名称、请求地址或服务" clearable style="margin-bottom: 12px">
         <template #prefix><el-icon><Search /></el-icon></template>
       </el-input>
       <el-alert v-if="apiLoadError" class="binding-alert" :title="apiLoadError" type="error" show-icon :closable="false">
@@ -224,7 +224,19 @@
           :default-checked-keys="selectedApiIds"
           :filter-node-method="filterApiNode"
           default-expand-all
-        />
+        >
+          <template #default="{ data }">
+            <span v-if="data.children" class="api-group-name">{{ data.label }}</span>
+            <div v-else class="api-option">
+              <span class="api-option__name">{{ data.label }}</span>
+              <span class="api-option__details">
+                <span class="api-option__method">{{ data.httpMethod }}</span>
+                <span class="api-option__path">{{ data.path }}</span>
+                <span v-if="data.serviceName" class="api-option__service">{{ data.serviceName }}</span>
+              </span>
+            </div>
+          </template>
+        </el-tree>
         <el-empty v-if="!apiLoading && !apiLoadError && apiTreeData.length === 0" description="暂无可绑定接口" />
       </div>
       <template #footer>
@@ -546,8 +558,10 @@ watch(apiFilterText, (val) => {
 })
 
 function filterApiNode(value: string, data: any) {
-  if (!value) return true
-  return data.label?.toLowerCase().includes(value.toLowerCase())
+  const keyword = value.trim().toLowerCase()
+  if (!keyword) return true
+  return [data.label, data.httpMethod, data.path, data.serviceName, data.module]
+    .some(text => String(text || '').toLowerCase().includes(keyword))
 }
 
 async function loadBoundApis(menuId: number) {
@@ -579,7 +593,7 @@ function buildApiTree(apiList: any[]): any[] {
   if (!Array.isArray(apiList)) return []
   const groups = new Map<string, any[]>()
   for (const api of apiList.filter(item => item && typeof item === 'object')) {
-    const module = String(api.module || '其他')
+    const module = String(api.module || '').trim() || '其他'
     if (!groups.has(module)) groups.set(module, [])
     groups.get(module)!.push(api)
   }
@@ -590,7 +604,11 @@ function buildApiTree(apiList: any[]): any[] {
       label: module,
       children: apis.map((a) => ({
         id: toFiniteNumber(a.id),
-        label: `[${a.httpMethod || ''}] ${a.path || ''} - ${a.description || ''}`,
+        label: String(a.description || '').trim() || '未命名接口',
+        httpMethod: String(a.httpMethod || '').trim(),
+        path: String(a.path || '').trim(),
+        serviceName: String(a.serviceName || '').trim(),
+        module,
       })),
     })
   }
@@ -678,9 +696,58 @@ onMounted(() => { loadData(); loadIcons() })
   padding: 8px;
 }
 
+.api-tree-box :deep(.el-tree-node__content) {
+  height: auto;
+  min-height: 34px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.api-group-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.api-option {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 8px;
+  white-space: normal;
+}
+
+.api-option__name {
+  color: var(--el-text-color-primary);
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.api-option__details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.api-option__method {
+  font-weight: 600;
+}
+
+.api-option__path,
+.api-option__service {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
 .icon-grid {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
   gap: 4px;
   max-height: 280px;
   overflow-y: auto;

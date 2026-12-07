@@ -102,6 +102,7 @@ watch([activeMenuIds, isCollapsed], async () => {
   width: var(--sidebar-width);
   height: 100vh;
   background: var(--sidebar-bg);
+  border-right: 1px solid var(--border-color);
   transition: width var(--motion-base) var(--motion-ease);
   overflow: hidden;
   flex-shrink: 0;
@@ -157,12 +158,13 @@ watch([activeMenuIds, isCollapsed], async () => {
   font-size: 17px;
   font-weight: 650;
   white-space: nowrap;
-  letter-spacing: 0.2px;
+  letter-spacing: 0;
 }
 
 /* 菜单滚动区域 */
 .menu-scrollbar {
   flex: 1;
+  padding-block: 12px;
 }
 
 /* 菜单样式 */
@@ -180,10 +182,11 @@ watch([activeMenuIds, isCollapsed], async () => {
 :deep(.el-sub-menu__title) {
   color: var(--sidebar-text) !important;
   width: auto;
-  height: 38px;
+  height: var(--control-height);
+  font-size: var(--font-sm);
   margin: 2px 10px;
   border-radius: var(--radius-sm);
-  line-height: 38px;
+  line-height: var(--control-height);
   transition: color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
 
@@ -196,7 +199,8 @@ watch([activeMenuIds, isCollapsed], async () => {
 :deep(.el-menu-item.is-active) {
   background: var(--sidebar-active-bg) !important;
   color: var(--sidebar-active-text) !important;
-  box-shadow: inset 2px 0 0 var(--brand-accent);
+  box-shadow: inset 2px 0 0 var(--el-color-primary);
+  font-weight: 600;
 }
 
 :deep(.el-menu-item:focus-visible),
@@ -216,7 +220,7 @@ watch([activeMenuIds, isCollapsed], async () => {
 
 :deep(.el-sub-menu .el-menu) {
   padding: 2px 0;
-  background: var(--sidebar-submenu-bg) !important;
+  background: transparent !important;
 }
 
 :deep(.el-menu--collapse .el-sub-menu__title span),

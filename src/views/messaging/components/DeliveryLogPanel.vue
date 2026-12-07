@@ -129,8 +129,10 @@ onMounted(loadRows)
       <el-table-column label="发送时间" width="180"><template #default="scope">{{ formatDate(scope.row.sentTime || scope.row.createTime) }}</template></el-table-column>
       <el-table-column label="操作" width="110" fixed="right" align="center">
         <template #default="scope">
+          <div class="table-actions">
           <el-tooltip content="查看详情"><el-button circle link type="primary" :icon="View" :aria-label="`查看投递记录 ${scope.row.id}`" @click="openDetail(scope.row)" /></el-tooltip>
           <el-tooltip content="重新投递"><el-button circle link type="warning" :icon="RefreshRight" :aria-label="`重新投递记录 ${scope.row.id}`" :disabled="!canRetry(scope.row)" :loading="retryingId === scope.row.id" @click="retry(scope.row)" /></el-tooltip>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -169,6 +171,8 @@ onMounted(loadRows)
 <style scoped>
 .panel { min-height: 360px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+.toolbar > * { max-width: 100%; }
+.toolbar .el-button + .el-button { margin-left: 0; }
 .pagination { display: flex; justify-content: flex-end; margin-top: 16px; }
 .pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

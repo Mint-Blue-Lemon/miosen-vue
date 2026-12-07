@@ -249,8 +249,10 @@ onMounted(loadRows)
       <el-table-column prop="remark" label="说明" min-width="220" show-overflow-tooltip />
       <el-table-column label="操作" width="110" fixed="right" align="center">
         <template #default="scope">
+          <div class="table-actions">
           <el-tooltip content="编辑"><el-button circle link type="primary" :icon="Edit" :disabled="Boolean(deletingConfigId || saving)" :aria-label="`编辑通知配置 ${scope.row.name}`" @click="openEdit(scope.row)" /></el-tooltip>
           <el-tooltip content="删除"><el-button circle link type="danger" :icon="Delete" :loading="deletingConfigId === scope.row.id" :disabled="Boolean(deletingConfigId || saving)" :aria-label="`删除通知配置 ${scope.row.name}`" @click="removeConfig(scope.row)" /></el-tooltip>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -306,8 +308,11 @@ onMounted(loadRows)
 
 <style scoped>
 .panel { min-height: 360px; }
-.toolbar, .filters, .section-toolbar { display: flex; align-items: center; gap: 10px; }
+.toolbar, .filters, .section-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
 .toolbar { justify-content: space-between; margin-bottom: 16px; }
+.filters { flex: 1 1 480px; }
+.filters > * { max-width: 100%; }
+.filters .el-button + .el-button { margin-left: 0; }
 .section-toolbar { justify-content: flex-end; margin-bottom: 10px; }
 .pagination { display: flex; justify-content: flex-end; margin-top: 16px; }
 .config-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }

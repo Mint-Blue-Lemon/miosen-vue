@@ -41,7 +41,7 @@ const transitionName = computed(() => {
 <style scoped>
 .app-main {
   flex: 1;
-  padding: 24px;
+  padding: var(--page-gap);
   overflow-y: auto;
   background: var(--content-bg);
   display: flex;

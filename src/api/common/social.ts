@@ -115,6 +115,11 @@ export function getSocialOnboarding(bindToken: string) {
   })
 }
 
+export function exchangeSocialLogin(ticket: string): Promise<ApiResponse<SocialCallbackResult>> {
+  return request({ url: '/management/social/exchange', method: 'post', data: { ticket },
+    meta: { noAuth: true, silent: true } })
+}
+
 export function bindSocialAccount(data: {
   bindToken: string
   username: string

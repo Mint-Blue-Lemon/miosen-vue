@@ -79,11 +79,25 @@ interface DeptForm { id?: number; parentId: number; name: string; deptCode: stri
 
 const tableData = ref<any[]>([])
 const tableLoading = ref(false)
-const deptTreeOptions = computed(() => [{ id: 0, name: '顶级部门', children: parentOptions(tableData.value) }])
+const originalParentId = ref(0)
+const deptTreeOptions = computed(() => {
+  const children = parentOptions(tableData.value)
+  const options = [{ id: 0, name: '顶级部门', children }]
+  if (originalParentId.value > 0 && !hasParentOption(children, originalParentId.value)) {
+    options.push({ id: originalParentId.value, name: '保留当前上级（不可见）', children: [] })
+  }
+  return options
+})
 
-function parentOptions(nodes: any[]): any[] {
+interface ParentOption { id: number; name: string; children: ParentOption[] }
+
+function hasParentOption(nodes: ParentOption[], id: number): boolean {
+  return nodes.some(node => node.id === id || hasParentOption(node.children, id))
+}
+
+function parentOptions(nodes: any[]): ParentOption[] {
   return nodes.filter(node => Number(node.id) !== form.id).map(node => ({
-    ...node, id: Number(node.id), children: parentOptions(Array.isArray(node.children) ? node.children : []),
+    id: Number(node.id), name: String(node.name), children: parentOptions(Array.isArray(node.children) ? node.children : []),
   }))
 }
 
@@ -144,9 +158,10 @@ function handleEdit(row: any) {
     status: toFiniteNumber(row?.status),
     version: row?.version,
   })
+  originalParentId.value = form.parentId
   dialogVisible.value = true
 }
-function resetForm() { form.id = undefined; form.parentId = 0; form.name = ''; form.deptCode = ''; form.deptType = 'dept'; form.leader = ''; form.phone = ''; form.email = ''; form.description = ''; form.orderNum = 0; form.status = 0; form.version = undefined }
+function resetForm() { originalParentId.value = 0; form.id = undefined; form.parentId = 0; form.name = ''; form.deptCode = ''; form.deptType = 'dept'; form.leader = ''; form.phone = ''; form.email = ''; form.description = ''; form.orderNum = 0; form.status = 0; form.version = undefined }
 async function handleSubmit() {
   if (submitLoading.value || deleteLoading.value) return
   submitLoading.value = true
@@ -167,7 +182,8 @@ async function handleDelete(id: number) {
   if (deleteLoading.value || submitLoading.value) return
   deleteLoading.value = true
   try {
-    await deleteDept(id)
+    const response = await deleteDept(id)
+    if (response.data === false) throw new Error('部门未删除，请刷新后重试')
     ElMessage.success('删除成功')
     await loadData()
   } catch (error) {

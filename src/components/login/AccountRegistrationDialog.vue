@@ -2,13 +2,16 @@
 import { validateForm } from '@/utils/form'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { registerAccount, type RegistrationResult } from '@/api/common/auth'
+import { registerAccount, type PasswordCaptchaProof, type RegistrationResult } from '@/api/common/auth'
+import PasswordCaptcha from './PasswordCaptcha.vue'
 
-const props = defineProps<{ tenantEnabled: boolean }>()
+const props = defineProps<{ tenantEnabled: boolean; captchaEnabled?: boolean }>()
 const emit = defineEmits<{ registered: [result: RegistrationResult]; close: [] }>()
 const formRef = ref<FormInstance>()
 const saving = shallowRef(false)
 const error = shallowRef('')
+const captcha = shallowRef<PasswordCaptchaProof>()
+const captchaField = ref<InstanceType<typeof PasswordCaptcha>>()
 const form = reactive({ username: '', nickname: '', password: '', confirmation: '', email: '',
   tenantName: '', tenantCode: '', termsAccepted: false })
 const rules = computed<FormRules>(() => ({
@@ -23,19 +26,21 @@ const rules = computed<FormRules>(() => ({
 }))
 
 async function submit() {
-  if (saving.value || !(await validateForm(formRef.value))) return
+  if (saving.value || (props.captchaEnabled && !captcha.value) || !(await validateForm(formRef.value))) return
   saving.value = true
   error.value = ''
   try {
     const result = await registerAccount({ username: form.username, nickname: form.nickname,
       password: form.password, email: form.email, termsAccepted: form.termsAccepted,
-      ...(props.tenantEnabled ? { tenantName: form.tenantName, tenantCode: form.tenantCode } : {}) })
+      ...(props.tenantEnabled ? { tenantName: form.tenantName, tenantCode: form.tenantCode } : {}),
+      ...(props.captchaEnabled ? captcha.value : {}) })
     form.password = ''
     form.confirmation = ''
     ElMessage.success(result.data.pendingApproval ? '企业资料已提交，审核通过后可登录' : '账号已创建，请登录')
     emit('registered', result.data)
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '注册失败，请稍后重试'
+    void captchaField.value?.refresh()
   } finally {
     saving.value = false
   }
@@ -56,9 +61,10 @@ async function submit() {
       <el-form-item label="邮箱（选填）" prop="email"><el-input v-model="form.email" autocomplete="email" maxlength="100" /></el-form-item>
       <el-form-item label="密码" prop="password"><el-input v-model="form.password" type="password" autocomplete="new-password" show-password maxlength="64" /></el-form-item>
       <el-form-item label="确认密码" prop="confirmation"><el-input v-model="form.confirmation" type="password" autocomplete="new-password" show-password maxlength="64" /></el-form-item>
+      <PasswordCaptcha v-if="captchaEnabled" ref="captchaField" v-model="captcha" purpose="REGISTER" :disabled="saving" />
       <el-form-item prop="termsAccepted"><el-checkbox v-model="form.termsAccepted">同意服务条款和隐私政策</el-checkbox></el-form-item>
       <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon class="registration-error" />
-      <el-button type="primary" native-type="submit" :loading="saving" class="registration-submit">创建账号</el-button>
+      <el-button type="primary" native-type="submit" :loading="saving" :disabled="captchaEnabled && !captcha" class="registration-submit">创建账号</el-button>
     </el-form>
   </el-dialog>
 </template>

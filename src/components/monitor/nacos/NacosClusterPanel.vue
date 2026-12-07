@@ -4,6 +4,7 @@ import { Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import { getNacosClusterStatus, type NacosClusterNode } from '@/api/management/monitor'
 import { useEChartsResize } from '@/composables/useEChartsResize'
+import { readEChartsTheme, useEChartsTheme } from '@/composables/useEChartsTheme'
 
 const nodes = ref<NacosClusterNode[]>([])
 const loading = shallowRef(false)
@@ -49,11 +50,13 @@ function isUp(state: unknown) {
 function renderChart() {
   if (!clusterChartRef.value) return
   if (!clusterChart) clusterChart = echarts.init(clusterChartRef.value)
+  const theme = readEChartsTheme()
   const up = nodes.value.filter(node => isUp(node.state)).length
   const down = Math.max(0, nodes.value.length - up)
   const hasData = nodes.value.length > 0
   clusterChart.setOption({
-    tooltip: { trigger: 'item' },
+    textStyle: { color: theme.text },
+    tooltip: { trigger: 'item', backgroundColor: theme.surface, borderColor: theme.border, textStyle: { color: theme.text } },
     legend: {
       type: 'scroll',
       orient: 'horizontal',
@@ -62,6 +65,8 @@ function renderChart() {
       bottom: 4,
       itemWidth: 10,
       itemHeight: 10,
+      textStyle: { color: theme.axis },
+      pageTextStyle: { color: theme.axis },
     },
     series: hasData ? [{
       name: '节点状态',
@@ -71,19 +76,21 @@ function renderChart() {
       data: [{ name: 'UP', value: up }, { name: '异常', value: down }],
       label: { show: false },
       labelLine: { show: false },
-      emphasis: { label: { show: true, formatter: '{b}\n{d}%', fontWeight: 600 } },
-      itemStyle: { borderRadius: 4, borderColor: '#fff', borderWidth: 2 },
-      color: ['#67c23a', '#f56c6c'],
+      emphasis: { label: { show: true, formatter: '{b}\n{d}%', fontWeight: 600, color: theme.text } },
+      itemStyle: { borderRadius: 4, borderColor: theme.surface, borderWidth: 2 },
+      color: [theme.success, theme.danger],
     }] : [],
     graphic: hasData ? undefined : {
       type: 'text',
       left: 'center',
       top: 'middle',
-      style: { text: '暂无集群节点数据', fill: '#909399', fontSize: 13 },
+      style: { text: '暂无集群节点数据', fill: theme.empty, fontSize: 13 },
     },
   }, true)
   resizeChart()
 }
+
+useEChartsTheme(renderChart)
 
 onMounted(() => {
   window.addEventListener('resize', resizeChart)

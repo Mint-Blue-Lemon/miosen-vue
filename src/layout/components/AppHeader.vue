@@ -404,8 +404,8 @@ onUnmounted(() => {
 }
 
 .user-avatar {
-  background: var(--el-color-primary);
-  color: #fff;
+  background: var(--admin-action-bg);
+  color: var(--admin-action-text);
   font-size: 14px;
   font-weight: 600;
 }
